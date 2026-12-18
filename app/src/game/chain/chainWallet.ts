@@ -356,12 +356,18 @@ export async function signInPasskeyWallet(): Promise<ChainWallet> {
 
 // ---------- browser session keypair fallback ----------
 
-export function hasBrowserSession(): boolean {
+function loadBrowserSecret(): string | null {
 	try {
-		return Boolean(sessionStorage.getItem(BROWSER_KEY))
+		return (
+			localStorage.getItem(BROWSER_KEY) ?? sessionStorage.getItem(BROWSER_KEY)
+		)
 	} catch {
-		return false
+		return null
 	}
+}
+
+export function hasBrowserSession(): boolean {
+	return Boolean(loadBrowserSecret())
 }
 
 export async function restoreBrowserWallet(): Promise<ChainWallet | null> {
@@ -374,14 +380,20 @@ export async function restoreBrowserWallet(): Promise<ChainWallet | null> {
 }
 
 export async function createBrowserWallet(): Promise<ChainWallet> {
-	let secret = sessionStorage.getItem(BROWSER_KEY)
+	let secret = loadBrowserSecret()
 	let kp: Keypair
 	if (secret) {
 		kp = Keypair.fromSecret(secret)
+		// Keep the testnet fallback key across refreshes and browser restarts.
+		try {
+			localStorage.setItem(BROWSER_KEY, secret)
+		} catch {
+			// ignore
+		}
 	} else {
 		kp = Keypair.random()
 		secret = kp.secret()
-		sessionStorage.setItem(BROWSER_KEY, secret)
+		localStorage.setItem(BROWSER_KEY, secret)
 	}
 	const address = kp.publicKey()
 	// Ensure the classic testnet account exists and has XLM.
@@ -476,6 +488,7 @@ export async function createBrowserWallet(): Promise<ChainWallet> {
 			}
 		},
 		async disconnect() {
+			localStorage.removeItem(BROWSER_KEY)
 			sessionStorage.removeItem(BROWSER_KEY)
 		},
 	}

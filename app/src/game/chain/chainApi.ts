@@ -18,6 +18,15 @@ import {
 } from "./config"
 import { readClient, type ChainWallet, type SubmitResult } from "./chainWallet"
 import type { MatchState, Move } from "./gameClient"
+import {
+	clearBoardRecord,
+	loadBoardRecord,
+	loadActiveMatchId,
+	saveActiveMatchId,
+	saveBoardRecord,
+	shipsStorageKey,
+	toHexBytes,
+} from "./boardPersistence"
 
 export async function getMatch(matchId: bigint): Promise<MatchState> {
 	const tx = await readClient.get_match({ match_id: matchId })
@@ -159,22 +168,11 @@ export async function cancelUnjoined(
 
 // ---------- local board persistence (hidden fleet stays on this device) ----------
 
-const boardKey = (matchId: bigint, address: string) =>
-	`orbit_duel_board_${GAME_CONTRACT_ID}_${matchId.toString()}_${address}`
-
-function toHexBytes(bytes: Uint8Array): string {
-	return Array.from(bytes)
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("")
-}
-
-function fromHex(hex: string): Uint8Array {
-	const out = new Uint8Array(hex.length / 2)
-	for (let i = 0; i < out.length; i++) {
-		out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
-	}
-	return out
-}
+export {
+	clearActiveMatchId,
+	loadActiveMatchId,
+	saveActiveMatchId,
+} from "./boardPersistence"
 
 export async function createAndCommitBoard(
 	ships: Ship[],
@@ -187,35 +185,29 @@ export function saveBoard(
 	address: string,
 	board: CommittedBoard,
 ) {
-	try {
-		localStorage.setItem(
-			boardKey(matchId, address),
-			JSON.stringify({
-				cells: board.cells,
-				salts: board.salts.map(toHexBytes),
-				root: toHexBytes(board.root),
-			}),
-		)
-	} catch {
-		// storage full / private mode: board stays in React state for this tab
-	}
+	saveBoardRecord(
+		localStorage,
+		GAME_CONTRACT_ID,
+		matchId.toString(),
+		address,
+		board,
+	)
 }
 
 export async function loadBoard(
 	matchId: bigint,
 	address: string,
 ): Promise<CommittedBoard | null> {
+	const parsed = loadBoardRecord(
+		localStorage,
+		GAME_CONTRACT_ID,
+		matchId.toString(),
+		address,
+	)
+	if (!parsed) return null
 	try {
-		const raw = localStorage.getItem(boardKey(matchId, address))
-		if (!raw) return null
-		const parsed = JSON.parse(raw) as {
-			cells: number[]
-			salts: string[]
-			root: string
-		}
-		const salts = parsed.salts.map(fromHex)
-		const board = await buildBoard(parsed.cells, salts)
-		if (toHexBytes(board.root) !== parsed.root) return null
+		const board = await buildBoard(parsed.cells, parsed.salts)
+		if (toHexBytes(board.root) !== toHexBytes(parsed.root)) return null
 		return board
 	} catch {
 		return null
@@ -223,20 +215,20 @@ export async function loadBoard(
 }
 
 export function clearBoard(matchId: bigint, address: string) {
-	try {
-		localStorage.removeItem(boardKey(matchId, address))
-		localStorage.removeItem(shipsKey(matchId, address))
-	} catch {
-		// ignore
-	}
+	clearBoardRecord(
+		localStorage,
+		GAME_CONTRACT_ID,
+		matchId.toString(),
+		address,
+	)
 }
-
-const shipsKey = (matchId: bigint, address: string) =>
-	`orbit_duel_ships_${GAME_CONTRACT_ID}_${matchId.toString()}_${address}`
 
 export function saveShips(matchId: bigint, address: string, ships: Ship[]) {
 	try {
-		localStorage.setItem(shipsKey(matchId, address), JSON.stringify(ships))
+		localStorage.setItem(
+			shipsStorageKey(GAME_CONTRACT_ID, matchId.toString(), address),
+			JSON.stringify(ships),
+		)
 	} catch {
 		// ignore
 	}
@@ -244,7 +236,9 @@ export function saveShips(matchId: bigint, address: string, ships: Ship[]) {
 
 export function loadShips(matchId: bigint, address: string): Ship[] | null {
 	try {
-		const raw = localStorage.getItem(shipsKey(matchId, address))
+		const raw = localStorage.getItem(
+			shipsStorageKey(GAME_CONTRACT_ID, matchId.toString(), address),
+		)
 		if (!raw) return null
 		const parsed = JSON.parse(raw) as Ship[]
 		if (!Array.isArray(parsed) || parsed.length !== 3) return null
