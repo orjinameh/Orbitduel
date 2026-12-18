@@ -147,8 +147,14 @@ function rootMatches(commitment, root) {
 	return bytes.equals(Buffer.from(root));
 }
 
-// Judge transactions share one managed account; serialize them per process.
+// Judge transactions share one managed account. Serialize all judge work
+// through a single promise queue AND allow only one unfinished Judge Mode match
+// at a time, so two simultaneous judges cannot build transactions against the
+// same Stellar account sequence number. The second /api/judge/start gets 409
+// JUDGE_BUSY with the active match id instead of colliding on the account.
 let judgeQueue = Promise.resolve();
+let activeJudgeMatch = null; // { matchId: bigint, startedAt: number }
+
 function withJudgeLock(fn) {
 	const run = judgeQueue.then(fn, fn);
 	judgeQueue = run.then(
@@ -156,6 +162,16 @@ function withJudgeLock(fn) {
 		() => undefined,
 	);
 	return run;
+}
+
+function judgeBusyError(activeMatchId) {
+	const err = new Error(
+		`Another Judge Mode match #${activeMatchId.toString()} is still in progress on the managed demo account. Finish that match before starting a new one.`,
+	);
+	err.status = 409;
+	err.code = "JUDGE_BUSY";
+	err.activeMatchId = activeMatchId.toString();
+	return err;
 }
 
 export async function getJudgeStatus() {
@@ -203,6 +219,7 @@ export async function getJudgeStatus() {
 			USDC_raw: usdc.toString(),
 			XLM_raw: xlm.toString(),
 		},
+		activeMatchId: activeJudgeMatch?.matchId?.toString() ?? null,
 		defaultStake: "1",
 		defaultPersona: "aggressive",
 		timeout: 3600,
@@ -224,6 +241,23 @@ export async function startJudgeMatch(body = {}) {
 
 async function startJudgeMatchInner(body) {
 	const config = requireJudge();
+	// Reject a second concurrent judge if the previous match is still live.
+	if (activeJudgeMatch) {
+		let stillLive = true;
+		try {
+			const activeClient = judgeClient(config);
+			const activeState = (
+				await activeClient.get_match({ match_id: activeJudgeMatch.matchId })
+			).result;
+			stillLive =
+				activeState.phase.tag !== "Finished" &&
+				activeState.phase.tag !== "Cancelled";
+		} catch {
+			// If the state cannot be read, keep the lock until it is cleared.
+		}
+		if (stillLive) throw judgeBusyError(activeJudgeMatch.matchId);
+		activeJudgeMatch = null;
+	}
 	const agent = await getAgentStatus();
 	if (!agent.configured) {
 		const err = new Error(
@@ -283,6 +317,7 @@ async function startJudgeMatchInner(body) {
 		err.hash = joined.hash;
 		throw err;
 	}
+	activeJudgeMatch = { matchId, startedAt: Date.now() };
 	const state = (await client.get_match({ match_id: matchId })).result;
 	const actions = [
 		{
@@ -351,6 +386,7 @@ async function stepJudgeMatchInner(body) {
 
 	const tag0 = state.phase.tag;
 	if (tag0 === "Finished" || tag0 === "Cancelled") {
+		if (activeJudgeMatch?.matchId === matchId) activeJudgeMatch = null;
 		return {
 			success: true,
 			matchId: matchKey,
@@ -579,6 +615,7 @@ async function stepJudgeMatchInner(body) {
 	state = (await client.get_match({ match_id: matchId })).result;
 	const done =
 		state.phase.tag === "Finished" || state.phase.tag === "Cancelled";
+	if (done && activeJudgeMatch?.matchId === matchId) activeJudgeMatch = null;
 	const response = {
 		success: true,
 		matchId: matchKey,
@@ -629,6 +666,7 @@ function sendError(req, res, err) {
 			error: err instanceof Error ? err.message : String(err),
 			errorCode: err?.code || "JUDGE_ERROR",
 			...(err?.hash ? { hash: err.hash } : {}),
+			...(err?.activeMatchId ? { activeMatchId: err.activeMatchId } : {}),
 		},
 		cors,
 	);
