@@ -1,10 +1,53 @@
 # Orbit Duel
 
-Mobile-first Battleship where every shot is **provably fair: commitments verified on Stellar**. Each player commits a SHA-256 Merkle root of their hidden 6×6 board on Soroban, every shot response opens one committed leaf (the contract panics on any mismatch), and both fleets are revealed at game end so the whole match is auditable. No trusted server, no seed phrase. Play local practice for free, or stake testnet USDC (or XLM) on Stellar testnet.
+**One-line pitch:** Orbit Duel is a mobile-first Battleship game on Stellar where every shot is **provably fair: commitments verified on Stellar** — boards are committed with a SHA-256 Merkle root on Soroban, every shot opens one committed leaf, and the full fleet is revealed at game end. No trusted server, no seed phrase; play local practice free or stake testnet USDC (or XLM).
 
 **Honesty first:** this build uses commitments + openings + end-of-game reveal, **not** zero-knowledge proofs. See [`REAL_VS_MOCKED.md`](./REAL_VS_MOCKED.md) for exactly what is real, partial, mocked or cut, with testnet tx hashes.
 
 **Live link:** _TBD — add your Vercel deployment URL here after following [Deploying to Vercel](#deploying-to-vercel). Judge Mode is one tap from the home screen._
+
+## Play in 30 seconds — Judge Mode
+
+1. Open the live link (or run `pnpm install && pnpm demo` and open `http://localhost:5173/`).
+2. Tap **Judge mode · one tap (testnet vs Nova)**. No wallet, seed phrase, or passkey device is needed.
+3. Watch the managed testnet demo account play Commander Nova in the browser: every create, join, commit, fire, respond, reveal and payout is a real Stellar testnet transaction streamed with a stellar.expert link. Both fleets are revealed and the match ends `Finished`.
+
+If the server env is not configured, the Judge Mode screen says which variables are missing and offers the free **Local judge** match instead. Judge Mode waives the x402 agent entry fee (labelled in the UI); normal player-vs-Nova entry is x402-paywalled.
+
+## Why commitments, not ZK
+
+- **During play, only the fired cell is opened.** Each shot response reveals one leaf: the hit/miss bit, that cell's salt, and its Merkle path. The contract recomputes the leaf and root and panics on any mismatch. Nothing about any other cell leaks — but note this reveals the fired cell's bit, which is exactly the hit/miss result.
+- **Full boards are revealed at game end.** The `reveal` call checks the full 36-cell board + 64 salts against the committed root, enforces the legal 3/2/2 fleet, and verifies every earlier shot response against the revealed board. An invalid or illegal reveal **forfeits the pot immediately** to the opponent.
+- **Timeout = forfeit.** If a player misses the deadline for commit, fire, respond, or reveal, the opponent can call `claim_timeout` and take the pot. An unjoined match can be cancelled by its creator for a refund.
+- **This is not zero-knowledge.** There is no ZK verifier on testnet in this build, and at game end both full boards become public. The accurate wording is **"provably fair: commitments verified on Stellar"**. See [`docs/CRYPTO.md`](./docs/CRYPTO.md).
+
+## Match state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open: create_match (escrow stake)
+    Open --> Cancelled: cancel_unjoined (refund creator)
+    Open --> Committing: join_match (escrow matching stake)
+    Committing --> Playing: both players commit_board (SHA-256 Merkle root)
+    Committing --> Finished: claim_timeout (missing commit = forfeit)
+    Playing --> Playing: fire -> respond (opened leaf verified on-chain)
+    Playing --> Reveal: 7 hits -> fleet sunk
+    Playing --> Finished: claim_timeout (missing fire/respond = forfeit)
+    Reveal --> Finished: both reveal valid (winner paid)
+    Reveal --> Finished: invalid reveal = immediate forfeit
+    Reveal --> Finished: claim_timeout (missing reveal = forfeit)
+    Cancelled --> [*]
+    Finished --> [*]
+```
+
+## Features
+
+- **Turn timeouts and forfeit** — commit/fire/respond/reveal deadlines with on-chain `claim_timeout`; invalid reveal forfeits immediately; cancel-unjoined refunds the creator.
+- **Passkey session keys** — OpenZeppelin Smart Account Kit passkey wallet with an expiring Ed25519 session rule: one passkey approval, zero prompts per shot; clearly-labelled browser keypair fallback too. Boards, salts and match id persist in `localStorage` with a **Resume match** path across refresh/browser restart.
+- **USDC escrow** — canonical testnet USDC (or native XLM) stake escrowed by the Soroban contract and paid to the winner on-chain; testnet USDC faucet with per-IP/session rate limits and a hard 10 USDC per-request cap.
+- **x402 entry** — entering a paid agent match goes through an x402-paywalled endpoint (0.001 USDC default, OpenZeppelin testnet facilitator).
+- **AI agent with its own wallet** — Commander Nova is a server-side testnet player with her own keypair, real USDC/XLM balance, on-chain win/loss record, deterministic Merkle board, probability-map firing, personas and trash-talk.
+- **Tests** — 16 Soroban contract unit tests, board-persistence unit tests (`pnpm test:unit`), Playwright smoke tests, and real testnet match evidence in [`deployments/`](./deployments).
 
 ## What works right now
 
@@ -42,13 +85,13 @@ pnpm demo
 
 Open `http://localhost:5173/` for passkey play (WebAuthn rejects the IP `127.0.0.1`; the app disables passkey buttons and shows a hint there, while local practice and the browser keypair fallback still work). Tap **Play on Stellar testnet** for a real staked match, or **Play Nova** / **Judge mode** to start immediately.
 
-Testnet play uses two bundled server routes (same code path in Vite dev/preview and on Vercel):
+Testnet play uses bundled server routes (same code path in Vite dev/preview and on Vercel):
 
 - `/api/relayer` forwards `{ func, auth }` / `{ xdr }` to OpenZeppelin Channels testnet without exposing an API key to the browser. Optional server env: `OZ_API_KEY` (if absent, a testnet key is minted via `/gen`), `CHANNELS_BASE_URL`, `ALLOWED_ORIGINS` (comma-separated extra origins; same-origin and local dev origins are allowed automatically).
-- `/api/faucet` sends 5 canonical testnet USDC per request (30s cooldown per address) from the server-side faucet account. It requires `TESTNET_FAUCET_SECRET` (testnet-only secret key of an account holding USDC) and optionally `TESTNET_FAUCET_USDC_AMOUNT` / `TESTNET_FAUCET_MAX_USDC`. Without it, the endpoint returns a clear 503 and you can fund addresses manually.
+- `/api/faucet` sends 5 canonical testnet USDC per request from the server-side faucet account. It requires `TESTNET_FAUCET_SECRET` (testnet-only secret key of an account holding USDC) and optionally `TESTNET_FAUCET_USDC_AMOUNT` / `TESTNET_FAUCET_MAX_USDC`. Safety limits: hard 10 USDC per-request ceiling, 30s per-address cooldown, 3 requests per 10 minutes per IP, and 2 per 10 minutes per optional `X-Orbit-Session`/`sessionId`. Without `TESTNET_FAUCET_SECRET`, the endpoint returns a clear 503 and you can fund addresses manually.
 - `/api/agent/*` (`server/agent.mjs`, Vercel `api/agent/{status,start,act}.ts`) runs Commander Nova. Requires `AGENT_SECRET` (testnet-only secret key of the agent's own wallet with a USDC trustline and XLM for fees); optional `AGENT_NAME`, `AGENT_PERSONA` (`cautious|aggressive|bluffer`), `AGENT_BOARD_SECRET`. Without `AGENT_SECRET`, agent routes return a clear 503 and the UI says so.
 - `POST /api/agent/start` is x402-paywalled (`server/x402.mjs`). It uses `OZ_API_KEY` (free testnet key from `https://channels.openzeppelin.com/testnet/gen`; if unset the server mints a temporary key via `/testnet/gen`), `CHANNELS_BASE_URL` (default `https://channels.openzeppelin.com/testnet`), optional `X402_AGENT_ENTRY_AMOUNT` (atomic USDC, 7 decimals, default `10000` = 0.001 USDC), `X402_AGENT_PAY_TO` (default: the agent wallet), `X402_FACILITATOR_URL` (default derived OpenZeppelin testnet facilitator). The paying browser wallet must hold canonical testnet USDC (use the app faucet).
-- `/api/judge/*` (`server/judge.mjs`, Vercel `api/judge/{status,start,step}.ts`) runs on-chain Judge Mode. Requires `JUDGE_SECRET` (testnet-only secret key of the managed demo account, funded with XLM + canonical testnet USDC and a USDC trustline) and `AGENT_SECRET`; optional `JUDGE_NAME`, `JUDGE_BOARD_SECRET`. Keys stay server-side and never reach the browser. Without these, the Judge Mode screen shows which env vars are missing and offers the free local judge match.
+- `/api/judge/*` (`server/judge.mjs`, Vercel `api/judge/{status,start,step}.ts`) runs on-chain Judge Mode. Requires `JUDGE_SECRET` (testnet-only secret key of the managed demo account, funded with XLM + canonical testnet USDC and a USDC trustline) and `AGENT_SECRET`; optional `JUDGE_NAME`, `JUDGE_BOARD_SECRET`. Keys stay server-side and never reach the browser. Judge work is serialized through a queue and only one unfinished Judge Mode match may run at a time (`409 JUDGE_BUSY` for a second concurrent start), so two judges cannot collide on the managed account's sequence number. Without these env vars, the Judge Mode screen shows which ones are missing and offers the free local judge match.
 
 Copy [`.env.example`](./.env.example) to `.env` at the repo root and fill server-side values for local `pnpm demo`; `.env` is gitignored. Never put secrets in `PUBLIC_*` variables or commit them.
 
@@ -137,7 +180,7 @@ There are **no `PUBLIC_*` environment variables** in this build. Do not put secr
 
 Operational notes for the hosted demo:
 
-- The agent and Judge Mode wallets are single testnet accounts. Requests are serialized in-process (`withAgentLock` / `withJudgeLock`), which is enough for a demo but on multi-instance serverless deployments two simultaneous matches on the same account could race on sequence numbers. If that happens, retry the step (the UI has a retry button) or run a single instance.
+- The agent and Judge Mode wallets are single testnet accounts. Requests are serialized in-process (`withAgentLock` / `withJudgeLock`) and Judge Mode allows only one unfinished match at a time (`409 JUDGE_BUSY`), which prevents collisions on one instance. On multi-instance serverless deployments, two simultaneous matches on the same account across different instances could still race on sequence numbers; if that happens, retry the step or run a single instance.
 - `POST /api/judge/step` performs one small batch of transactions and returns; the browser loops it, which keeps each request inside the function timeout (60s configured in `vercel.json`).
 - On-chain Judge Mode waives the x402 entry fee (the managed demo account calls `/api/judge/start` directly, server-side). Normal player entry via `/api/agent/start` is x402-paywalled and requires the paying browser wallet to hold testnet USDC.
 - The coding agent did not deploy to Vercel; add the deployed URL to the **Live link** placeholder at the top of this README.
