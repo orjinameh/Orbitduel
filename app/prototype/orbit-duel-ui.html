@@ -190,7 +190,7 @@ function Battle({mine,mode,end}){
   setTurn('me');r.busy=false}
  return h`<div style=${{display:'grid',gap:10}}>
   <div class="fleets"><${Fleet} ships=${mine} sh=${mS} c="#5cffb1" name="Your fleet"/><${Fleet} ships=${bot} sh=${tS} c="#ff6a55" name="Enemy fleet"/></div>
-  <div class="lbl"><span>vs Commander Nova</span><span>${mode==='practice'?'practice · free':'pot 1.00 USDC · escrow'}</span></div>
+  <div class="lbl"><span>vs Commander Nova</span><span>${mode==='practice'?'practice · free':'pot · simulated escrow'}</span></div>
   <div class="proof">${proof?(proof.ok?h`<span class="ok">✓ PROVEN FAIR ${proof.ok}…</span>`:h`<div class="radar"></div><span>${proof.t}…</span>`):h`<span style=${{color:'#8fb8a8'}}>${turn==='me'?'Your move. Tap enemy waters to fire.':'Nova is lining up a shot.'}</span>`}</div>
   <${Iso} id="e" ships=${bot} sh=${tS} reveal=${true} hot=${turn==='me'&&!proof} on=${fire} last=${last.e}/>
   <div class="feed">${feed.map((f,i)=>h`<p key=${i}><em>${f.w}</em>${f.t}</p>`)}</div>
@@ -199,26 +199,26 @@ function Battle({mine,mode,end}){
   ${shot&&h`<div key=${shot.k} class="shot" style=${{'--x0':shot.x0+'px','--y0':shot.y0+'px','--x1':shot.x1+'px','--y1':shot.y1+'px'}}><i></i></div>`}</div>`}
 
 function App(){
- const[scr,setScr]=useState('home'),[mode,setMode]=useState('practice'),[ships,setShips]=useState(blank),[won,setWon]=useState(null),[bal,setBal]=useState(214.5),[mute,setMute]=useState(false),[fl,setFl]=useState(0),[game,setGame]=useState(0);
+ const[scr,setScr]=useState('home'),[mode,setMode]=useState('practice'),[ships,setShips]=useState(blank),[won,setWon]=useState(null),[mute,setMute]=useState(false),[fl,setFl]=useState(0),[game,setGame]=useState(0);
  const demo=useMemo(()=>{const a=auto(),g=gridOf(a),sh=Array(36).fill(0);sh[cells(a[0])[0]]=2;sh[cells(a[1])[1]]=2;let k=0;g.forEach((v,i)=>{if(v<0&&k<5&&(i*7)%5===1){sh[i]=1;k++}});return{a,sh}},[]);
  window.__mute=mute;
  const go=(m,quick)=>{setMode(m);setShips(quick?auto():blank());setGame(x=>x+1);setScr(quick?'battle':'setup')};
- const end=w=>{if(mode!=='practice'){setBal(b=>b+(w?-.5:.5));setFl(f=>f+1)}setWon(w);setScr('result')};
+ const end=w=>{if(mode!=='practice')setFl(f=>f+1);setWon(w);setScr('result')};
  const paid=mode!=='practice';
  return h`<div class="app">
   <div class="top"><b class="disp" style=${{cursor:'pointer',textShadow:'0 2px 6px #000'}} onClick=${()=>setScr('home')}>ORBIT<span style=${{color:'var(--phos)'}}>DUEL</span></b>
-   <span><span key=${fl} class=${'pill'+(fl?' flash':'')}>NOVA WALLET <b>${bal.toFixed(2)} USDC</b></span> <button class="pill" style=${{cursor:'pointer'}} onClick=${()=>setMute(!mute)} aria-label="toggle sound">${mute?'🔇':'🔊'}</button></span></div>
+   <span><span class="pill">PROTOTYPE <b>WALLET SIMULATED</b></span> <button class="pill" style=${{cursor:'pointer'}} onClick=${()=>setMute(!mute)} aria-label="toggle sound">${mute?'🔇':'🔊'}</button></span></div>
   ${scr==='home'&&h`<div class="hero"><h1>ORBIT<br/><span>DUEL</span></h1><p>Naval battle where every shot is proven fair on Stellar.</p></div>
    <${Iso} id="h" ships=${demo.a} sh=${demo.sh}/>
    <div class="card nova"><div class="av">N</div><div><h2 style=${{fontSize:20}}>Commander Nova</h2><div class="on">● ONLINE · AI AGENT WITH ITS OWN WALLET</div>
-    <div class="stats"><span class="pill">WIN RATE <b>68%</b></span><span class="pill">ENTRY <b>0.50 USDC</b></span><span class="pill">x402</span></div></div></div>
-   <div class="row"><button class="btn" onClick=${()=>go('nova')}>Play Nova · 0.50 USDC</button><button class="btn ghost" onClick=${()=>go('practice')}>Practice · free</button><button class="btn ghost" onClick=${()=>go('nova',true)}>Judge mode · one tap</button></div>`}
+    <div class="stats"><span class="pill">SIMULATED <b>PROTOTYPE</b></span><span class="pill">NO ON-CHAIN STATE</span></div></div></div>
+   <div class="row"><button class="btn" onClick=${()=>go('nova')}>Play Nova · simulated entry</button><button class="btn ghost" onClick=${()=>go('practice')}>Practice · free</button><button class="btn ghost" onClick=${()=>go('nova',true)}>Judge mode · one tap</button></div>`}
   ${scr==='setup'&&h`<${Setup} key=${game} ships=${ships} setShips=${setShips} onGo=${()=>setScr('battle')}/>`}
   ${scr==='battle'&&h`<${Battle} key=${game} mine=${ships} mode=${mode} end=${end}/>`}
   ${scr==='result'&&h`<div class="card" style=${{textAlign:'center',display:'grid',gap:10,padding:26}}>
    <div class="big disp" style=${{color:won?'var(--phos)':'var(--hit)'}}>${won?'VICTORY':'SUNK'}</div>
    <div>${won?'Every move verified. Enemy fleet on the seabed.':'Nova’s proofs checked out. Fair loss.'}</div>
-   ${paid&&h`<div class="pill" style=${{justifySelf:'center'}}>${won?'+1.00 USDC':'−0.50 USDC'} · tx <b>0x${hex(8)}…</b> (simulated)</div>`}
+   ${paid&&h`<div class="pill" style=${{justifySelf:'center'}}>simulated result · tx <b>0x${hex(8)}…</b> (simulated)</div>`}
    <button class="btn" onClick=${()=>go(mode,false)}>Rematch</button><button class="btn ghost" onClick=${()=>setScr('home')}>Home</button></div>`}
   <div class="foot">Prototype UI · proofs, escrow and wallets are simulated</div></div>`}
 ReactDOM.createRoot(document.getElementById('root')).render(h`<${App}/>`);

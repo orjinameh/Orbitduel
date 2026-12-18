@@ -1134,7 +1134,9 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		agentPersonas.find((p) => p.id === agentPersona) ?? agentPersonas[0]
 	const agentRecordText = agentStatus?.record
 		? `${agentStatus.record.wins}W-${agentStatus.record.losses}L`
-		: "0W-0L"
+		: agentStatus?.configured
+			? "loading…"
+			: "—"
 
 	if (restoring) {
 		return (
