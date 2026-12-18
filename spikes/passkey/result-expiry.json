@@ -1,0 +1,88 @@
+{
+  "main": {
+    "steps": [
+      {
+        "name": "wallet_created",
+        "contractId": "CDJGPA4TVEZMXKJS5V3NN5HO2IRWS5C547VENBGD6FJKTTIZSCNAFQ65",
+        "credentialId": "nJzWaIpaUdYFE1IySFtuHnes7TD6Ujmdv0OwoXpznpw",
+        "deploySuccess": true,
+        "deployHash": "1882e27ad42ebc38f41cd37432ce9d066cae2fdcdf75b47dc8e2295032ac240c",
+        "fundSuccess": true,
+        "fundHash": "736b3dcb7cd01a0803e89268f68bb7ebe19a37d90f98f55c94ca7e71e4bbe8cc"
+      },
+      {
+        "name": "session_key_generated",
+        "address": "GCOP3UYHQZI36VIBEJ7BKTT2DE5QZP5XM64JLLXXW4LLMS6KIH33WGZ4",
+        "publicKey": "9cfdd3078651bf5501227e154e7a193b0cbfb767b895aef7b716b64bca41f7bb"
+      },
+      {
+        "name": "session_rule_added",
+        "success": true,
+        "hash": "3d97091bde29285f83ebbd85622a4ad4caec2da74687c9b3f49d4d8c70abd086",
+        "ruleId": 1,
+        "validUntil": 6308291
+      },
+      {
+        "name": "rule_read_back",
+        "ruleId": 1,
+        "ok": true
+      },
+      {
+        "name": "session_transfer",
+        "success": true,
+        "hash": "650dfa7b1e031b9be1b6a595b3fa82239db7c85b08d7cfa5729193ef6e8ca34c",
+        "amount": "0.1 XLM",
+        "from": "CDJGPA4TVEZMXKJS5V3NN5HO2IRWS5C547VENBGD6FJKTTIZSCNAFQ65",
+        "to": "GDOAYV7XFZ5HRZUWG6AOVFR3V3SKLSJBSGVM4WT5M7YFT23DF2SXSXBO",
+        "webauthnCeremoniesDuringTransfer": {
+          "create": 1,
+          "get": 1
+        }
+      },
+      {
+        "name": "out_of_scope_rejected",
+        "success": false,
+        "error": "Re-simulation failed: HostError: Error(Auth, InvalidAction)"
+      }
+    ],
+    "errors": [],
+    "wallet": {
+      "contractId": "CDJGPA4TVEZMXKJS5V3NN5HO2IRWS5C547VENBGD6FJKTTIZSCNAFQ65",
+      "credentialId": "nJzWaIpaUdYFE1IySFtuHnes7TD6Ujmdv0OwoXpznpw"
+    },
+    "session": {
+      "address": "GCOP3UYHQZI36VIBEJ7BKTT2DE5QZP5XM64JLLXXW4LLMS6KIH33WGZ4",
+      "storage": "sessionStorage (ephemeral; not the passkey)"
+    },
+    "sessionRule": {
+      "ruleId": 1,
+      "validUntil": 6308291,
+      "currentLedger": 6308277,
+      "context": "CallContract(CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC)"
+    },
+    "webauthnAfterRuleSetup": {
+      "create": 1,
+      "get": 1
+    },
+    "ruleOnChain": "{\"result\":{\"context_type\":{\"tag\":\"CallContract\",\"values\":[\"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC\"]},\"id\":1,\"name\":\"orbit-session\",\"policies\":[],\"policy_ids\":[],\"signer_ids\":[1],\"signers\":[{\"tag\":\"External\",\"values\":[\"CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4\",{\"0\":156,\"1\":253,\"2\":211,\"3\":7,\"4\":134,\"5\":81,\"6\":191,\"7\":85,\"8\":1,\"9\":34,\"10\":126,\"11\":21,\"12\":78,\"13\":122,\"14\":25,\"15\":59,\"16\":12,\"17\":191,\"18\":183,\"19\":103,\"20\":184,\"21\":149,\"22\":174,\"23\":247,\"24\":183,\"25\":22,\"26\":182,\"27\":75,\"28\":202,\"29\":65,\"30\":247,\"31\":187}]}],\"valid_until\":6308291}}",
+    "ok": true
+  },
+  "expiry": {
+    "steps": [],
+    "errors": [],
+    "result": {
+      "success": false,
+      "error": "Re-simulation failed: HostError: Error(Auth, InvalidAction)",
+      "code": 5001
+    },
+    "ledger": 6308292,
+    "webauthn": {
+      "create": 1,
+      "get": 1
+    },
+    "ledgerObserved": 6308292,
+    "validUntil": 6308291
+  },
+  "logs": [],
+  "credentials": 1
+}

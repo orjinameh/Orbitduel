@@ -1,0 +1,25 @@
+{
+  "name": "orbit-duel-passkey-spike",
+  "version": "1.0.0",
+  "description": "Spike: Smart Account Kit passkey wallet + ephemeral session key on Stellar testnet",
+  "main": "index.js",
+  "scripts": {
+    "build": "vite build",
+    "spike": "node driver.mjs",
+    "spike:expiry": "RUN_EXPIRY=1 TTL_LEDGERS=14 node driver.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@openzeppelin/relayer-plugin-channels": "0.21.1",
+    "@stellar/stellar-sdk": "17.4.0",
+    "smart-account-kit": "0.11.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0",
+    "vite": "7.2.4"
+  },
+  "private": true
+}
