@@ -30,10 +30,45 @@ const USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 const DECIMALS = 7;
 const DEFAULT_AMOUNT = "5";
 const DEFAULT_MAX = "10";
+// Absolute per-request ceiling regardless of env configuration.
+const HARD_MAX_UNITS = 10n * 10n ** BigInt(DECIMALS);
 const COOLDOWN_MS = 30_000;
+// Per-IP and per-session limits: max 3 requests per 10 minutes per IP and
+// max 2 per 10 minutes per client-supplied session id.
+const RATE_WINDOW_MS = 10 * 60_000;
+const IP_MAX_REQUESTS = 3;
+const SESSION_MAX_REQUESTS = 2;
 
 const server = new rpc.Server(RPC_URL);
 const lastRequest = new Map();
+const ipRequests = new Map();
+const sessionRequests = new Map();
+
+function clientIp(req) {
+	const forwarded = req.headers?.["x-forwarded-for"];
+	if (typeof forwarded === "string" && forwarded.trim()) {
+		return forwarded.split(",")[0].trim();
+	}
+	const realIp = req.headers?.["x-real-ip"];
+	if (typeof realIp === "string" && realIp.trim()) return realIp.trim();
+	return req.socket?.remoteAddress || "unknown";
+}
+
+function pruneRateMap(map, now) {
+	for (const [key, times] of map) {
+		const fresh = times.filter((t) => now - t < RATE_WINDOW_MS);
+		if (fresh.length) map.set(key, fresh);
+		else map.delete(key);
+	}
+}
+
+function checkRateLimit(map, key, max, now) {
+	const times = (map.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
+	if (times.length >= max) return false;
+	times.push(now);
+	map.set(key, times);
+	return true;
+}
 
 function parseAmount(value) {
 	if (!/^\d+(\.\d+)?$/.test(value)) return null;
@@ -185,6 +220,12 @@ export async function handleFaucet(req, res) {
 				asset: USDC_SAC,
 				configured: Boolean(process.env.TESTNET_FAUCET_SECRET?.trim()),
 				defaultAmount: process.env.TESTNET_FAUCET_USDC_AMOUNT || DEFAULT_AMOUNT,
+				maxAmount: formatUnits(HARD_MAX_UNITS),
+				rateLimit: {
+					perIp: `${IP_MAX_REQUESTS} requests / ${RATE_WINDOW_MS / 60000} min`,
+					perSession: `${SESSION_MAX_REQUESTS} requests / ${RATE_WINDOW_MS / 60000} min`,
+					perAddressCooldownSeconds: COOLDOWN_MS / 1000,
+				},
 			},
 			cors,
 		);
@@ -209,17 +250,67 @@ export async function handleFaucet(req, res) {
 	const amountText = process.env.TESTNET_FAUCET_USDC_AMOUNT || DEFAULT_AMOUNT;
 	const maxText = process.env.TESTNET_FAUCET_MAX_USDC || DEFAULT_MAX;
 	const units = parseAmount(amountText);
-	const maxUnits = parseAmount(maxText);
-	if (!units || !maxUnits || units > maxUnits) {
-		json(res, 500, { success: false, error: "Faucet amount env is invalid or exceeds max" }, cors);
+	const configuredMax = parseAmount(maxText);
+	if (
+		!units ||
+		!configuredMax ||
+		units > configuredMax ||
+		configuredMax > HARD_MAX_UNITS ||
+		units > HARD_MAX_UNITS
+	) {
+		json(
+			res,
+			500,
+			{
+				success: false,
+				error: `Faucet amount env is invalid or exceeds the ${formatUnits(HARD_MAX_UNITS)} USDC per-request cap`,
+			},
+			cors,
+		);
+		return;
+	}
+	const now = Date.now();
+	const ip = clientIp(req);
+	const sessionRaw =
+		(typeof req.headers?.["x-orbit-session"] === "string"
+			? req.headers["x-orbit-session"]
+			: body?.sessionId) || "";
+	const session =
+		typeof sessionRaw === "string" && sessionRaw.trim()
+			? sessionRaw.trim().slice(0, 128)
+			: null;
+	pruneRateMap(ipRequests, now);
+	pruneRateMap(sessionRequests, now);
+	if (!checkRateLimit(ipRequests, ip, IP_MAX_REQUESTS, now)) {
+		json(
+			res,
+			429,
+			{
+				success: false,
+				error: "Faucet rate limit reached for this IP. Try again later.",
+			},
+			cors,
+		);
+		return;
+	}
+	if (session && !checkRateLimit(sessionRequests, session, SESSION_MAX_REQUESTS, now)) {
+		json(
+			res,
+			429,
+			{
+				success: false,
+				error: "Faucet rate limit reached for this session. Try again later.",
+			},
+			cors,
+		);
 		return;
 	}
 	const previous = lastRequest.get(to) ?? 0;
-	if (Date.now() - previous < COOLDOWN_MS) {
+	if (now - previous < COOLDOWN_MS) {
 		json(res, 429, { success: false, error: "Faucet cooldown: try again in a few seconds" }, cors);
 		return;
 	}
-	lastRequest.set(to, Date.now());
+	lastRequest.set(to, now);
 	try {
 		const out = await sendUsdc(to, units);
 		json(res, 200, out, cors);
