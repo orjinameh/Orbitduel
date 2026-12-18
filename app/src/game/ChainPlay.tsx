@@ -22,8 +22,11 @@ import {
 	getMatch,
 	isParticipant,
 	joinMatch,
+	loadActiveMatchId,
 	loadBoard,
 	loadShips,
+	saveActiveMatchId,
+	clearActiveMatchId,
 	mustActPlayer,
 	opponentOf,
 	pendingIndex,
@@ -240,6 +243,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 	>({ USDC: null, XLM: null })
 	const [faucetBusy, setFaucetBusy] = useState(false)
 	const [savedMatches, setSavedMatches] = useState<bigint[]>([])
+	const [resumeId, setResumeId] = useState<bigint | null>(null)
 	const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null)
 	const [agentStatusBusy, setAgentStatusBusy] = useState(false)
 	const [agentPersona, setAgentPersona] = useState("cautious")
@@ -368,12 +372,33 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		})
 	}, [])
 
+	const rememberActiveMatch = useCallback((id: bigint, address: string) => {
+		saveActiveMatchId(localStorage, GAME_CONTRACT_ID, address, id.toString())
+		setResumeId(id)
+	}, [])
+
+	useEffect(() => {
+		if (!wallet) {
+			setResumeId(null)
+			return
+		}
+		const raw = loadActiveMatchId(localStorage, GAME_CONTRACT_ID, wallet.address)
+		setResumeId(raw ? BigInt(raw) : null)
+	}, [wallet])
+
 	const refreshMatch = useCallback(async (id?: bigint) => {
 		const target = id ?? matchIdRef.current
 		if (target === null) return null
 		try {
 			const s = await getMatch(target)
 			setState(s)
+			if (s.phase.tag === "Finished" || s.phase.tag === "Cancelled") {
+				const w = walletRef.current
+				if (w) {
+					clearActiveMatchId(localStorage, GAME_CONTRACT_ID, w.address)
+					setResumeId((cur) => (cur === target ? null : cur))
+				}
+			}
 			const agentAddr = agentAddressRef.current
 			agentInMatchRef.current = Boolean(
 				agentAddr && (s.player_a === agentAddr || s.player_b === agentAddr),
@@ -713,6 +738,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				})
 				.catch(() => {})
 			rememberMatch(id)
+			rememberActiveMatch(id, wallet.address)
 			setMatchId(id)
 			matchIdRef.current = id
 			setState(null)
@@ -772,6 +798,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		if (!res.success || createdIdRef.current === null) return
 		const id = createdIdRef.current
 		rememberMatch(id)
+		rememberActiveMatch(id, wallet.address)
 		setMatchId(id)
 		matchIdRef.current = id
 		setState(null)
@@ -798,6 +825,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				agentAddr && (s.player_a === agentAddr || s.player_b === agentAddr),
 			)
 			rememberMatch(id)
+			if (isParticipant(s, wallet.address)) rememberActiveMatch(id, wallet.address)
 			respondedKeyRef.current = null
 			const b = await loadBoard(id, wallet.address)
 			const sh = loadShips(id, wallet.address)
@@ -843,6 +871,10 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				const s = await getMatch(matchId)
 				if (!cancelled) {
 					setState(s)
+					if (s.phase.tag === "Finished" || s.phase.tag === "Cancelled") {
+						clearActiveMatchId(localStorage, GAME_CONTRACT_ID, wallet.address)
+						setResumeId((cur) => (cur === matchId ? null : cur))
+					}
 					const agentAddr = agentAddressRef.current
 					agentInMatchRef.current = Boolean(
 						agentAddr && (s.player_a === agentAddr || s.player_b === agentAddr),
@@ -1456,6 +1488,22 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 									amount and timeout above.
 								</p>
 							</div>
+							{resumeId !== null ? (
+								<div className="card" style={{ display: "grid", gap: 8 }}>
+									<h2 style={{ fontSize: 18 }}>Resume match</h2>
+									<p className="on" style={{ margin: 0 }}>
+										Your fleet, salts and match id are saved on this device.
+										Continue match #{resumeId.toString()} where you left off.
+									</p>
+									<button
+										className="btn"
+										disabled={busy}
+										onClick={() => void openMatch(resumeId)}
+									>
+										Resume match #{resumeId.toString()}
+									</button>
+								</div>
+							) : null}
 							<div className="card" style={{ display: "grid", gap: 8 }}>
 								<h2 style={{ fontSize: 18 }}>Join a match</h2>
 								<input
