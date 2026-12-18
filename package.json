@@ -30,5 +30,9 @@
     "@x402/core": "2.34.0",
     "@x402/fetch": "2.34.0",
     "@x402/stellar": "2.34.0"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
