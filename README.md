@@ -6,17 +6,22 @@ Mobile-first Battleship where every shot is **provably fair: commitments verifie
 
 ## What works right now
 
-- **Playable game in the browser** (`pnpm demo`, `http://127.0.0.1:5173/`):
+- **Playable game in the browser** (`pnpm demo`, `http://localhost:5173/`):
+  - **Play on Stellar testnet** — create a staked match (native XLM SAC) or join by match id. Fleet setup commits the SHA-256 Merkle root on-chain; every fire, respond (opened cell + salt + Merkle path), reveal, timeout claim and cancel is a real Soroban testnet transaction. The proof moment says **"verifying on-chain"** / **"verified on Stellar"** and links the real tx on stellar.expert; the tx log lists every action.
+  - **Passkey smart account + expiring session key** — OpenZeppelin Smart Account Kit wallet with one WebAuthn registration and one passkey approval for the session rule, then **zero passkey prompts per shot** (the ephemeral Ed25519 session key in `sessionStorage` signs match actions through the app's `/api/relayer` proxy). A clearly-labelled **browser keypair fallback** is also available and is marked "NOT A PASSKEY".
   - **Play Nova / Practice** — free local match vs Commander Nova with drag-and-drop fleet setup, isometric ocean board, sonar HUD, sound/haptics, and real **SHA-256 Merkle commitments verified in your browser** on every shot and at end-of-game reveal.
-  - **Judge mode** — one tap, auto-deployed fleet, no wallet, no passkey.
-  - The proof moment says **"verifying commitment"** and **"verified locally"** for local play. It never claims on-chain verification for local matches.
+  - **Judge mode** — one tap, auto-deployed fleet, no wallet, no passkey (local only for now).
+  - Local practice says **"verifying commitment"** and **"verified locally"**; it never claims on-chain verification for local matches.
   - Ship, explosion, splash and water art load through one config, [`assets/manifest.json`](./assets/manifest.json); default is built-in vector/CSS art.
 - **Soroban `game` contract** (`contracts/game/`): escrow, `create_match`, `join_match`, `commit_board`, `fire`, `respond`, `reveal`, `claim_timeout`, `cancel_unjoined`, payouts. 16 unit tests cover the happy path and cheating paths (bad salt/bit/path, wrong actor, out-of-turn, duplicate fire, illegal fleet reveal, bad commitment reveal, missing reveal/fire/respond timeouts, cancel refund).
-- **Full staked match on Stellar testnet** (match #2, native XLM SAC, 1 XLM each, 32 transactions): phase `Finished`, both reveals accepted, pot paid. All tx hashes are in [`deployments/testnet-match-2.json`](./deployments/testnet-match-2.json), run by [`scripts/testnet-demo.mjs`](./scripts/testnet-demo.mjs).
+- **Full staked matches on Stellar testnet**:
+  - **Browser match #22** (two passkey smart accounts, native XLM SAC, 1 XLM each, 31 transactions): phase `Finished`, both reveals accepted, winner player A paid. Played through the real app UI; each wallet used 1 WebAuthn registration + 1 session-rule assertion and **0 assertions per shot**. All actions/hashes in [`deployments/testnet-browser-match-22.json`](./deployments/testnet-browser-match-22.json).
+  - **Edge cases in the browser UI**: timeout win claim match #27 (`claim_timeout` tx `60dda8a3…18db`) and cancel-unjoined refund match #26 (`cancel_unjoined` tx `9819a109…2971`) in [`deployments/testnet-browser-edge-cases.json`](./deployments/testnet-browser-edge-cases.json).
+  - **Scripted match #2** (native XLM SAC, 1 XLM each, 32 transactions): phase `Finished`, both reveals accepted, pot paid. All tx hashes are in [`deployments/testnet-match-2.json`](./deployments/testnet-match-2.json), run by [`scripts/testnet-demo.mjs`](./scripts/testnet-demo.mjs).
 - **Docs** in [`docs/`](./docs): [`CRYPTO.md`](./docs/CRYPTO.md), [`GAME.md`](./docs/GAME.md), [`CONTRACTS.md`](./docs/CONTRACTS.md), [`UI.md`](./docs/UI.md), [`TRACKS.md`](./docs/TRACKS.md), [`AGENT.md`](./docs/AGENT.md).
 - **Spikes** under [`spikes/`](./spikes): archived non-ZK Noir/UltraHonk verifier experiment, x402 testnet payment spike, plus passkey/session-key and RISC Zero experiments (status recorded in `REAL_VS_MOCKED.md`).
 
-**Not wired yet:** browser wallet play on testnet (passkey/session key + contract calls from the app), USDC stake/payout (contract supports any asset; testnet demo used native XLM SAC), and x402 agent entry inside the game. The local practice bot has no wallet and no stake. These are labelled honestly in `REAL_VS_MOCKED.md`.
+**Not wired yet:** USDC stake/payout (the contract supports any Stellar asset; browser play currently uses native XLM SAC), the server-side AI agent opponent with its own wallet, x402 entry to agent matches, and on-chain Judge Mode. The local practice bot has no wallet and no stake. These are labelled honestly in `REAL_VS_MOCKED.md`.
 
 ## How to run
 
@@ -27,7 +32,9 @@ pnpm install
 pnpm demo
 ```
 
-Open `http://127.0.0.1:5173/`. Tap **Play Nova** or **Judge mode** to start immediately.
+Open `http://localhost:5173/` for passkey play (WebAuthn rejects the IP `127.0.0.1`; the app disables passkey buttons and shows a hint there, while local practice and the browser keypair fallback still work). Tap **Play on Stellar testnet** for a real staked match, or **Play Nova** / **Judge mode** to start immediately.
+
+Testnet play uses the bundled relayer proxy at `/api/relayer` (same code path in Vite dev/preview and on Vercel). It forwards `{ func, auth }` / `{ xdr }` to OpenZeppelin Channels testnet without exposing an API key to the browser. Optional server env: `OZ_API_KEY` (if absent, a testnet key is minted via `/gen`), `CHANNELS_BASE_URL`, `ALLOWED_ORIGINS` (comma-separated extra origins; same-origin and local dev origins are allowed automatically).
 
 Production build check:
 
@@ -57,6 +64,13 @@ cd e2e && npx playwright test tests/smoke.spec.ts
 | Match #2 result | `Finished`, winner player A, 1 XLM each stake, 32 txs |
 | Match #2 create / join | `78036b585198959a1626fbb858c1b035808e7b43ac6c04b2553cee0e733e6b22` / `b20468a51da85d60795de667d01755236aa6bdec550a761fb72105da72f3a37c` |
 | Match #2 reveal A / B | `64a217280b53786a85be0c3faa3259611fced44c87f7e35e370c1486819083d3` / `5ef9bfdd6943abe7b190ad405a14ca3437e4c65f8e38a27a75980eedebbd00fe` |
+| Browser match #22 (passkey, 2 smart accounts) | `Finished`, winner A, both reveals verified, 1 XLM each, 31 txs |
+| Match #22 create / join | `244aa05ab942bd03ca27a2ee615fa8c9c42386e056fc8b05aa73bc9ce7dd4087` / `afb131783a975a32341731f6b74531492cc611bece1213306cc934b53b125824` |
+| Match #22 commit A / B | `a3bfdc2a0d94b802f930d40f701648867ccbbaf4e06771a2af3dadad6cc047b4` / `683cf81735ba8d778c6d27bbd887b37954baced14df9cbf4efe34ac05da03184` |
+| Match #22 sample fire / respond | `5b8187c0bc998160c53f4a6f0e35468249e158a4345fdd80cb26d61ff75774de` / `43b350403066f70f43c4680fe738c586078500cb4ec9ad99b08e75b548af5d51` |
+| Match #22 reveal A / B | `41af9146c67fe320337e93a3b842fde32d5d23c35fc69e37e7cb0e4e7d738063` / `dd1a719273ccdfa3e9727639e345f4e41f0d79b4cfb53a65903df754f1886aad` |
+| Browser timeout win match #27 | `claim_timeout` tx `60dda8a39f105dc26a80ed5e5d10a455e6db0f05008a1910b11be25034eb18db` |
+| Browser cancel-unjoined match #26 | `cancel_unjoined` tx `9819a1092ffc5930640550b99b27fc0b2846209e0968256c9c9a4bc824ee2971` |
 
 Links: `https://stellar.expert/explorer/testnet/contract/CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2` and `https://stellar.expert/explorer/testnet/tx/<hash>`.
 
@@ -75,6 +89,9 @@ Full spec: [`docs/CRYPTO.md`](./docs/CRYPTO.md).
 ```
 contracts/game/      Soroban game contract (Rust, soroban-sdk =30.0.0) + tests
 app/                 Mobile-first PWA (Vite + React + TypeScript); game in app/src/game/
+app/src/game/chain/  Browser chain layer (Smart Account Kit wallet, game contract client, tx helpers)
+server/relayer.mjs   Origin-allowlisted OpenZeppelin Channels relayer proxy (testnet)
+api/relayer.ts       Vercel Node entry for the same relayer handler
 assets/manifest.json Single art config (ship/explosion/splash/water overrides; null = vector art)
 shared/board.json    Shared board/fleet constants
 scripts/             Board helpers, deploy, testnet match runner
@@ -89,9 +106,9 @@ REAL_VS_MOCKED.md    Honest real/partial/mocked/cut matrix
 
 - **x402 on Stellar testnet** — REAL standalone spike via OpenZeppelin's testnet facilitator with canonical testnet USDC (0.001 USDC payment settled on-chain, tx `e769c9d237411577d4e992e25d4a41cc9f312c572874d3eba311d7ff1696f386`). See [`spikes/x402/REPORT.md`](./spikes/x402/REPORT.md). Not wired into the app.
 - **Noir/UltraHonk verifier (archived)** — REAL on testnet but **non-ZK** (`UltraKeccakFlavor`, no witness hiding), therefore **not used for hidden boards**. Evidence in `REAL_VS_MOCKED.md` and `spikes/noir-ultrahonk/`.
-- **Passkey smart account + session key** — REAL standalone spike on testnet via `smart-account-kit@0.11.1` + OpenZeppelin Channels: passkey-deployed smart account, expiring `CallContract` session rule, ephemeral Ed25519 key sent 0.1 XLM with zero WebAuthn prompts, rejected outside scope/after expiry. See [`spikes/passkey/REPORT.md`](./spikes/passkey/REPORT.md). Not wired into the app yet.
+- **Passkey smart account + session key** — REAL and now wired into the app (`smart-account-kit@0.11.1` + OpenZeppelin Channels relayer proxy). Browser match #22 ran two passkey smart accounts end-to-end on testnet: 1 WebAuthn registration + 1 session-rule approval per wallet, zero passkey prompts for all shots/responses/reveals. The session rule uses an expiring `Default` context (needed because escrow calls include token SAC sub-invocations), so its scope is limited by the ~720-ledger expiry and `sessionStorage` lifetime rather than a per-contract allowlist; documented in `REAL_VS_MOCKED.md`. Original spike: [`spikes/passkey/REPORT.md`](./spikes/passkey/REPORT.md).
 - **RISC Zero Groth16** — PARTIAL standalone spike: deployed the unaudited `stellar-risc0-verifier` stack on testnet and verified the upstream **RISC Zero 3.0.0** fixture directly and through the router, with tampered inputs rejected. **Blocked for any ZK claim:** the repo is pinned to superseded 3.0.0 parameters affected by RISC Zero 3.1.0/3.2.0 soundness fixes; no fresh proof or Orbit Duel circuit was built. See [`spikes/risc0/REPORT.md`](./spikes/risc0/REPORT.md).
 
 ## Credits / built with
 
-Stellar Scaffold 0.0.34, Stellar CLI 30.0.1, Soroban SDK 30.0.0, React 19, Vite 8, Web Crypto SHA-256, Playwright. The archived verifier spike used Noir + Barretenberg and Nethermind `rs-soroban-ultrahonk`; x402 spike used `@x402/stellar` + OpenZeppelin testnet facilitator.
+Stellar Scaffold 0.0.34, Stellar CLI 30.0.1, Soroban SDK 30.0.0, React 19, Vite 8, Web Crypto SHA-256, Playwright, OpenZeppelin `smart-account-kit@0.11.1`, `@openzeppelin/relayer-plugin-channels@0.21.1`, `@stellar/stellar-sdk@17.4.0`. The archived verifier spike used Noir + Barretenberg and Nethermind `rs-soroban-ultrahonk`; x402 spike used `@x402/stellar` + OpenZeppelin testnet facilitator.

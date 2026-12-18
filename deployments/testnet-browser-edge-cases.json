@@ -1,0 +1,56 @@
+{
+  "network": "testnet",
+  "contract_id": "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2",
+  "timeout_match_27": {
+    "match_id": 27,
+    "mode": "browser keypair fallback (labelled NOT a passkey)",
+    "player_a": "GDSMY65H5VJAZIAYCFRIOSYO3WDP4ZL5SS6BILL7HZM7L76CAU3NV6MI",
+    "player_b": "GBBDEBNDRILZY6Q4L5YCOXY74F62BLEFL42EIYSBAZEFAS6J5TYDMQR2",
+    "timeout_seconds": 15,
+    "final_state": {
+      "phase": "Finished",
+      "winner": "GDSMY65H5VJAZIAYCFRIOSYO3WDP4ZL5SS6BILL7HZM7L76CAU3NV6MI"
+    },
+    "player_a_actions": [
+      {
+        "fn": "create_match",
+        "hash": "48b6ed8c5470783d516fdbfb3fd7fa3aa739034afc68d9874bb8fe3437bdccbe",
+        "ledger": 6309683
+      },
+      {
+        "fn": "commit_board",
+        "hash": "ccab4acf049e8e3148400e2c08bf648b54a32a9e819096b42d18d35df4548d0e",
+        "ledger": 6309687
+      },
+      {
+        "fn": "fire",
+        "hash": "0478eb8521e33f4612efb4f25b461ff98daea18ee648f86d43dbe7e2a96037ec",
+        "ledger": 6309688
+      },
+      {
+        "fn": "claim_timeout",
+        "hash": "60dda8a39f105dc26a80ed5e5d10a455e6db0f05008a1910b11be25034eb18db",
+        "ledger": 6309692
+      }
+    ],
+    "notes": "Player B joined and committed then closed the page; A fired and waited for the 15s deadline, then claimed timeout win in the app UI."
+  },
+  "cancel_match_26": {
+    "match_id": 26,
+    "final_state": {
+      "phase": "Cancelled"
+    },
+    "actions": [
+      {
+        "fn": "create_match",
+        "hash": "dc2dfe74652af3b8b6263dd4c08c31e189926c7bcb66192eb3883ce81ce1fd89",
+        "ledger": 6309681
+      },
+      {
+        "fn": "cancel_unjoined",
+        "hash": "9819a1092ffc5930640550b99b27fc0b2846209e0968256c9c9a4bc824ee2971",
+        "ledger": 6309682
+      }
+    ]
+  }
+}

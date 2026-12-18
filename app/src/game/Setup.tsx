@@ -26,10 +26,12 @@ export function Setup({
 	ships,
 	setShips,
 	onGo,
+	goLabel = "Commit & fight",
 }: {
 	ships: Ship[]
 	setShips: React.Dispatch<React.SetStateAction<Ship[]>>
 	onGo: () => void
+	goLabel?: string
 }) {
 	const [drag, setDrag] = useState<number | null>(null)
 	const [ptr, setPtr] = useState({ x: 0, y: 0 })
@@ -182,7 +184,7 @@ export function Setup({
 					Auto-deploy
 				</button>
 				<button className="btn" disabled={!ready} onClick={onGo}>
-					Commit &amp; fight
+					{goLabel}
 				</button>
 			</div>
 			{moved && drag != null && draggingShip && (

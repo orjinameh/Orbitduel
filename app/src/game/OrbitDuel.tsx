@@ -7,12 +7,13 @@ import {
 	type Ship,
 } from "./board"
 import { Battle, type EndResult } from "./Battle"
+import { ChainPlay } from "./ChainPlay"
 import { IsoBoard } from "./IsoBoard"
 import { Setup } from "./Setup"
 import { setMuted } from "./sound"
 import "./orbit-duel.css"
 
-type Screen = "home" | "setup" | "battle" | "result"
+type Screen = "home" | "setup" | "battle" | "result" | "chain"
 type Mode = "nova" | "practice" | "judge"
 
 const GAME_CONTRACT =
@@ -85,7 +86,15 @@ export default function OrbitDuel() {
 					</b>
 					<span className="od-top-right">
 						<span className="pill">
-							LOCAL BOT · <b>NO WALLET</b>
+							{screen === "chain" ? (
+								<>
+									STELLAR TESTNET · <b>REAL TX</b>
+								</>
+							) : (
+								<>
+									LOCAL BOT · <b>NO WALLET</b>
+								</>
+							)}
 						</span>{" "}
 						<button
 							className="pill od-mute"
@@ -129,7 +138,10 @@ export default function OrbitDuel() {
 							</div>
 						</div>
 						<div className="row">
-							<button className="btn" onClick={() => go("nova", false)}>
+							<button className="btn" onClick={() => setScreen("chain")}>
+								Play on Stellar testnet · real stake
+							</button>
+							<button className="btn ghost" onClick={() => go("nova", false)}>
 								Play Nova · free
 							</button>
 							<button
@@ -168,8 +180,10 @@ export default function OrbitDuel() {
 								.
 							</p>
 							<p className="on">
-								This local match runs the same commitment/open logic in your
-								browser. Browser wallet play on testnet is not wired yet.
+								Play a full staked match on testnet above: passkey smart
+								account with an expiring session key (zero prompts per shot) or
+								a clearly-labelled browser keypair fallback. Local Nova matches
+								run the same commitment/open logic in your browser.
 							</p>
 						</div>
 					</>
@@ -188,6 +202,10 @@ export default function OrbitDuel() {
 
 				{screen === "battle" && (
 					<Battle key={game} mine={ships} mode={mode} onEnd={onEnd} />
+				)}
+
+				{screen === "chain" && (
+					<ChainPlay onExit={() => setScreen("home")} />
 				)}
 
 				{screen === "result" && result && (

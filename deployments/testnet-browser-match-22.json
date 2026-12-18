@@ -1,0 +1,193 @@
+{
+  "network": "testnet",
+  "contract_id": "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2",
+  "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "asset_symbol": "XLM SAC",
+  "match_id": 22,
+  "stake_each": "10000000 stroops (1 XLM)",
+  "timeout_seconds": 3600,
+  "mode": "two browser contexts, Smart Account Kit passkey wallets with expiring session key, Chromium CDP virtual authenticator",
+  "player_a": "CC46WMGK2IMGHLOAWK5ICMZZ35UWJENYVCYE2P4SRDCS4XXT2PLO4VH2",
+  "player_b": "CC5YW6T4KYA5EK72XWPWBCWISDO6BLKMA3KIVSMW7CHMLMPHLF3KBZLT",
+  "webauthn_ceremonies_per_player": {
+    "credential_added": 1,
+    "credential_asserted": 1
+  },
+  "webauthn_per_shot_prompts": 0,
+  "final_state": {
+    "phase": "Finished",
+    "winner": "CC46WMGK2IMGHLOAWK5ICMZZ35UWJENYVCYE2P4SRDCS4XXT2PLO4VH2",
+    "hits_on_a": 6,
+    "hits_on_b": 7,
+    "revealed_a": true,
+    "revealed_b": true,
+    "pending_winner": "CC46WMGK2IMGHLOAWK5ICMZZ35UWJENYVCYE2P4SRDCS4XXT2PLO4VH2"
+  },
+  "transactions": {
+    "player_a_actions": [
+      {
+        "fn": "create_match",
+        "hash": "244aa05ab942bd03ca27a2ee615fa8c9c42386e056fc8b05aa73bc9ce7dd4087",
+        "ledger": 6309572
+      },
+      {
+        "fn": "commit_board",
+        "hash": "a3bfdc2a0d94b802f930d40f701648867ccbbaf4e06771a2af3dadad6cc047b4",
+        "ledger": 6309578
+      },
+      {
+        "fn": "fire",
+        "hash": "5b8187c0bc998160c53f4a6f0e35468249e158a4345fdd80cb26d61ff75774de",
+        "ledger": 6309581
+      },
+      {
+        "fn": "respond",
+        "hash": "71c3f0659cd6b4c1b83c0604d944147ec76dda468d15e1c83247ed08a9c64b73",
+        "ledger": 6309587
+      },
+      {
+        "fn": "fire",
+        "hash": "6a18b1b2b9f0d414ef863df8e1e1da394cbd127913ab896ad578c6fe5b83c2ee",
+        "ledger": 6309590
+      },
+      {
+        "fn": "respond",
+        "hash": "b5afdde116aa2d6bc5d7135e76b70f89dba75872c4dacf4a6e4c6250eeb3c637",
+        "ledger": 6309595
+      },
+      {
+        "fn": "fire",
+        "hash": "6bc5cc24963d2f4972d4064be1c0afd5bfa29fce811aba923dbe067ef00cb78b",
+        "ledger": 6309599
+      },
+      {
+        "fn": "respond",
+        "hash": "4a78cf71885b30038d3a2b2dad4871f0e7c8934d9c66871651769809018b76dd",
+        "ledger": 6309604
+      },
+      {
+        "fn": "fire",
+        "hash": "5a4070d8db8e619c5dc43ca2144ec348a80d201afdcf1eaa7ad216f92f1f2ca1",
+        "ledger": 6309607
+      },
+      {
+        "fn": "respond",
+        "hash": "d1350fc3e1670ad1cac66e50685d86098bb10bad9ed5c5e401fa158c25623bfa",
+        "ledger": 6309613
+      },
+      {
+        "fn": "fire",
+        "hash": "c7735da7326947414e7b5b9d6d5e2b8b5ed645b81cad10ea1be02d268ddc664b",
+        "ledger": 6309616
+      },
+      {
+        "fn": "respond",
+        "hash": "1f87adf804c3591a832ea29f7fea5335c6a2a83ecccbf91063c66bcc06ac98b8",
+        "ledger": 6309621
+      },
+      {
+        "fn": "fire",
+        "hash": "d2b5b19a0b8c2665109114b92ada71a294eeb5c75f69da5a006de41b5a8c3eb6",
+        "ledger": 6309624
+      },
+      {
+        "fn": "respond",
+        "hash": "06a41c6577ff89785cf4d6d61171b4f6cb95cee2a202a6a8c31c008fdfece541",
+        "ledger": 6309628
+      },
+      {
+        "fn": "fire",
+        "hash": "0ed33816dc1c4a1f338d82f7038548fc6719f1204148cbacfa8dec97f85335db",
+        "ledger": 6309631
+      },
+      {
+        "fn": "reveal",
+        "hash": "41af9146c67fe320337e93a3b842fde32d5d23c35fc69e37e7cb0e4e7d738063",
+        "ledger": 6309634
+      }
+    ],
+    "player_b_actions": [
+      {
+        "fn": "join_match",
+        "hash": "afb131783a975a32341731f6b74531492cc611bece1213306cc934b53b125824",
+        "ledger": 6309574
+      },
+      {
+        "fn": "commit_board",
+        "hash": "683cf81735ba8d778c6d27bbd887b37954baced14df9cbf4efe34ac05da03184",
+        "ledger": 6309576
+      },
+      {
+        "fn": "respond",
+        "hash": "43b350403066f70f43c4680fe738c586078500cb4ec9ad99b08e75b548af5d51",
+        "ledger": 6309583
+      },
+      {
+        "fn": "fire",
+        "hash": "26299925b7e945cee9413e3dd522098fb43f7aac3c8ffbbf41c17df73d8309a8",
+        "ledger": 6309586
+      },
+      {
+        "fn": "respond",
+        "hash": "99f08e991777a0029eb24a8fd0e8aaaa424a41ec478e43418d834a73b6593914",
+        "ledger": 6309591
+      },
+      {
+        "fn": "fire",
+        "hash": "e29b51ca8820162b2bd1b6336efc1d7a6d311f372aabde98700744827b0553ad",
+        "ledger": 6309594
+      },
+      {
+        "fn": "respond",
+        "hash": "7fa0a8ebd3a27628ed63d5ede66c4dc597624f0af21fa865e184fda84699979f",
+        "ledger": 6309600
+      },
+      {
+        "fn": "fire",
+        "hash": "73ba9208aa4bf25889196077345c1c2517272cf8b52e0272b25861270212c3e9",
+        "ledger": 6309602
+      },
+      {
+        "fn": "respond",
+        "hash": "be4a67eb866bbddbbc32bbd541355f93966b6274fc9d79811e7e6903e4d3cf90",
+        "ledger": 6309609
+      },
+      {
+        "fn": "fire",
+        "hash": "dbaa8ea2a31ef8dbafa9361ec35972c26da85d037b3ffc8964d6ded6d27465d9",
+        "ledger": 6309612
+      },
+      {
+        "fn": "respond",
+        "hash": "2901e26b11e65764ddab286c25e41cf540b507d62a285b5d2fac1ba8c4b93097",
+        "ledger": 6309617
+      },
+      {
+        "fn": "fire",
+        "hash": "623e9f21383cf38b7d2236e966d5bd48412879325941653d12ca5c6d13711633",
+        "ledger": 6309620
+      },
+      {
+        "fn": "respond",
+        "hash": "30bf3c227a5dcf296b322d107da9bc095cf9d7bec783be07120f68b3abf2264b",
+        "ledger": 6309625
+      },
+      {
+        "fn": "fire",
+        "hash": "cca1a988995d6f8539cb05c1f1fb819b06b3e66d5583826e672da50b826cdf55",
+        "ledger": 6309627
+      },
+      {
+        "fn": "respond",
+        "hash": "dd1a719273ccdfa3e9727639e345f4e41f0d79b4cfb53a65903df754f1886aad",
+        "ledger": 6309633
+      }
+    ]
+  },
+  "notes": [
+    "Played through the real app UI (ChainPlay.tsx) in two Chromium contexts, both passkey smart accounts using Smart Account Kit 0.11.1 via the app's /api/relayer proxy.",
+    "Each wallet required 1 WebAuthn registration (createWallet) and 1 WebAuthn assertion (approve expiring session rule). All match actions were signed by the session key with zero WebAuthn assertions.",
+    "Session rule uses createDefaultContext() with validUntil = latestLedger + 720 because create/join auth entries include token SAC sub-invocations. Scope caveat documented in REAL_VS_MOCKED.md.",
+    "Concurrent reveal transactions conflicted once (one tx FAILED at ledger submission); retrying the failed reveal succeeded, as shown in UI log/hashes above."
+  ]
+}

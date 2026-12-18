@@ -1,0 +1,1391 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import {
+	blankShips,
+	buildBoard,
+	type CommittedBoard,
+	hitCount,
+	N,
+	type Ship,
+	shipsToCells,
+	verifyReveal,
+} from "./board"
+import { Fleet, IsoBoard } from "./IsoBoard"
+import { Setup } from "./Setup"
+import { beep, boom, buzz } from "./sound"
+import {
+	cancelUnjoined,
+	claimTimeout,
+	commitBoard,
+	createMatch,
+	deadlineReached,
+	fireAt,
+	getMatch,
+	isParticipant,
+	joinMatch,
+	loadBoard,
+	loadShips,
+	mustActPlayer,
+	opponentOf,
+	pendingIndex,
+	respondOpening,
+	revealBoard,
+	saveBoard,
+	saveShips,
+	shotsByAttacker,
+} from "./chain/chainApi"
+import {
+	createBrowserWallet,
+	createPasskeyWallet,
+	restoreBrowserWallet,
+	restorePasskeyWallet,
+	signInPasskeyWallet,
+	type ChainWallet,
+	type SubmitResult,
+} from "./chain/chainWallet"
+import {
+	explorerContract,
+	explorerTx,
+	formatXlm,
+	GAME_CONTRACT_ID,
+	XLM_SAC,
+} from "./chain/config"
+import type { MatchState, Move } from "./chain/gameClient"
+
+type Stage = "lobby" | "setup" | "match"
+
+type ProofState =
+	| { kind: "verifying"; text: string }
+	| { kind: "verified"; text: string; hash: string }
+	| { kind: "error"; text: string }
+	| null
+
+interface TxEntry {
+	id: number
+	label: string
+	hash?: string
+	status: "success" | "failed"
+	error?: string
+	at: number
+}
+
+const SAVED_MATCHES_KEY = "orbit_duel_matches_v1"
+
+const shortAddr = (a: string) =>
+	a.length > 13 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a
+
+const parseMatchId = (raw: string): bigint | null => {
+	const trimmed = raw.trim()
+	if (!/^\d+$/.test(trimmed)) return null
+	try {
+		return BigInt(trimmed)
+	} catch {
+		return null
+	}
+}
+
+function loadSavedMatches(): bigint[] {
+	try {
+		const raw = localStorage.getItem(SAVED_MATCHES_KEY)
+		if (!raw) return []
+		const arr = JSON.parse(raw) as string[]
+		return arr
+			.map((s) => parseMatchId(String(s)))
+			.filter((v): v is bigint => v !== null)
+	} catch {
+		return []
+	}
+}
+
+function saveMatches(ids: bigint[]) {
+	try {
+		localStorage.setItem(
+			SAVED_MATCHES_KEY,
+			JSON.stringify(ids.map((id) => id.toString())),
+		)
+	} catch {
+		// ignore
+	}
+}
+
+const coordLabel = (idx: number) =>
+	`${String.fromCharCode(65 + (idx % N))}${Math.floor(idx / N) + 1}`
+
+const phaseLabel = (state: MatchState) => {
+	switch (state.phase.tag) {
+		case "Open":
+			return "open · waiting for opponent"
+		case "Committing":
+			return "committing boards"
+		case "Playing":
+			return "battle"
+		case "Reveal":
+			return "reveal fleets"
+		case "Finished":
+			return "finished · settled"
+		case "Cancelled":
+			return "cancelled · refunded"
+	}
+	return "unknown"
+}
+
+export function ChainPlay({ onExit }: { onExit: () => void }) {
+	const passkeyHostOk =
+		typeof window === "undefined" ||
+		!/^\d{1,3}(\.\d{1,3}){3}$/.test(window.location.hostname) &&
+			window.location.hostname !== "[::1]"
+	const [restoring, setRestoring] = useState(true)
+	const [wallet, setWallet] = useState<ChainWallet | null>(null)
+	const [walletBusy, setWalletBusy] = useState(false)
+	const [walletError, setWalletError] = useState<string | null>(null)
+	const [balance, setBalance] = useState<bigint | null>(null)
+	const [username, setUsername] = useState("")
+	const [stakeXlm, setStakeXlm] = useState("1")
+	const [timeoutSec, setTimeoutSec] = useState("3600")
+	const [joinId, setJoinId] = useState("")
+	const [savedMatches, setSavedMatches] = useState<bigint[]>([])
+
+	const [stage, setStage] = useState<Stage>("lobby")
+	const [matchId, setMatchId] = useState<bigint | null>(null)
+	const [state, setState] = useState<MatchState | null>(null)
+	const [ships, setShips] = useState<Ship[]>(blankShips)
+	const [board, setBoard] = useState<CommittedBoard | null>(null)
+	const [myShips, setMyShips] = useState<Ship[] | null>(null)
+	const [busy, setBusy] = useState(false)
+	const [proof, setProof] = useState<ProofState>(null)
+	const [error, setError] = useState<string | null>(null)
+	const [log, setLog] = useState<TxEntry[]>([])
+	const [retryTick, setRetryTick] = useState(0)
+	const [, setClockTick] = useState(0)
+
+	const busyRef = useRef(false)
+	const boardRef = useRef<CommittedBoard | null>(null)
+	const matchIdRef = useRef<bigint | null>(null)
+	const walletRef = useRef<ChainWallet | null>(null)
+	const createdIdRef = useRef<bigint | null>(null)
+	const respondedKeyRef = useRef<string | null>(null)
+	const logSeqRef = useRef(0)
+
+	matchIdRef.current = matchId
+	walletRef.current = wallet
+
+	useEffect(() => {
+		setSavedMatches(loadSavedMatches())
+		const t = setInterval(() => setClockTick((x) => x + 1), 1000)
+		return () => clearInterval(t)
+	}, [])
+
+	useEffect(() => {
+		let cancelled = false
+		;(async () => {
+			const restored =
+				(await restorePasskeyWallet()) ?? (await restoreBrowserWallet())
+			if (!cancelled && restored) {
+				setWallet(restored)
+				walletRef.current = restored
+			}
+			if (!cancelled) setRestoring(false)
+		})()
+		return () => {
+			cancelled = true
+		}
+	}, [])
+
+	const refreshBalance = useCallback(async () => {
+		const w = walletRef.current
+		if (!w) return
+		try {
+			const b = await w.getBalance()
+			setBalance(b)
+		} catch {
+			// leave previous balance
+		}
+	}, [])
+
+	useEffect(() => {
+		if (!wallet) {
+			setBalance(null)
+			return
+		}
+		void refreshBalance()
+	}, [wallet, refreshBalance])
+
+	const rememberMatch = useCallback((id: bigint) => {
+		setSavedMatches((prev) => {
+			if (prev.some((p) => p === id)) return prev
+			const next = [id, ...prev].slice(0, 12)
+			saveMatches(next)
+			return next
+		})
+	}, [])
+
+	const refreshMatch = useCallback(async (id?: bigint) => {
+		const target = id ?? matchIdRef.current
+		if (target === null) return null
+		try {
+			const s = await getMatch(target)
+			setState(s)
+			return s
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e))
+			return null
+		}
+	}, [])
+
+	const addLog = useCallback((entry: Omit<TxEntry, "id" | "at">) => {
+		logSeqRef.current += 1
+		const id = logSeqRef.current
+		setLog((prev) => [{ ...entry, id, at: Date.now() }, ...prev].slice(0, 24))
+	}, [])
+
+	const withTx = useCallback(
+		async (label: string, fn: () => Promise<SubmitResult>): Promise<SubmitResult> => {
+			if (busyRef.current) {
+				return { success: false, error: "Another transaction is still submitting" }
+			}
+			busyRef.current = true
+			setBusy(true)
+			setError(null)
+			setProof({ kind: "verifying", text: `verifying on-chain · ${label}` })
+			try {
+				const res = await fn()
+				if (res.success && res.hash) {
+					addLog({ label, hash: res.hash, status: "success" })
+					setProof({
+						kind: "verified",
+						text: "verified on Stellar",
+						hash: res.hash,
+					})
+					void refreshBalance()
+					return res
+				}
+				const msg = res.error ?? "Transaction failed"
+				addLog({ label, hash: res.hash, status: "failed", error: msg })
+				setProof({ kind: "error", text: msg })
+				setError(msg)
+				return res
+			} catch (e) {
+				const msg = e instanceof Error ? e.message : String(e)
+				addLog({ label, status: "failed", error: msg })
+				setProof({ kind: "error", text: msg })
+				setError(msg)
+				return { success: false, error: msg }
+			} finally {
+				busyRef.current = false
+				setBusy(false)
+			}
+		},
+		[addLog, refreshBalance],
+	)
+
+	// ---------- wallet actions ----------
+
+	async function handleCreatePasskey() {
+		setWalletError(null)
+		setWalletBusy(true)
+		try {
+			const w = await createPasskeyWallet(
+				username.trim() || "commander@orbit-duel",
+			)
+			setWallet(w)
+			walletRef.current = w
+			setStage("lobby")
+		} catch (e) {
+			setWalletError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setWalletBusy(false)
+		}
+	}
+
+	async function handleSignInPasskey() {
+		setWalletError(null)
+		setWalletBusy(true)
+		try {
+			const w = await restorePasskeyWallet()
+			if (!w) {
+				// restorePasskeyWallet is silent; force a WebAuthn prompt instead.
+				const prompted = await signInPasskeyWallet()
+				setWallet(prompted)
+				walletRef.current = prompted
+			} else {
+				setWallet(w)
+				walletRef.current = w
+			}
+			setStage("lobby")
+		} catch (e) {
+			setWalletError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setWalletBusy(false)
+		}
+	}
+
+	async function handleBrowserWallet() {
+		setWalletError(null)
+		setWalletBusy(true)
+		try {
+			const w = await createBrowserWallet()
+			setWallet(w)
+			walletRef.current = w
+			setStage("lobby")
+		} catch (e) {
+			setWalletError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setWalletBusy(false)
+		}
+	}
+
+	async function handleDisconnect() {
+		if (!wallet) return
+		try {
+			await wallet.disconnect?.()
+		} catch {
+			// ignore
+		}
+		setWallet(null)
+		walletRef.current = null
+		setBalance(null)
+		setStage("lobby")
+		setMatchId(null)
+		matchIdRef.current = null
+		setState(null)
+		setBoard(null)
+		boardRef.current = null
+		setMyShips(null)
+		setProof(null)
+		setError(null)
+		respondedKeyRef.current = null
+	}
+
+	// ---------- match entry ----------
+
+	async function handleCreateMatch() {
+		if (!wallet) return
+		const stake = Number(stakeXlm)
+		const timeout = Number(timeoutSec)
+		if (!Number.isFinite(stake) || stake <= 0) {
+			setError("Stake must be a positive XLM amount")
+			return
+		}
+		if (!Number.isFinite(timeout) || timeout <= 0) {
+			setError("Timeout must be a positive number of seconds")
+			return
+		}
+		createdIdRef.current = null
+		const res = await withTx("Create match & escrow stake", async () => {
+			const created = await createMatch(wallet, stake, timeout)
+			createdIdRef.current = created.matchId
+			return created.result
+		})
+		if (!res.success || createdIdRef.current === null) return
+		const id = createdIdRef.current
+		rememberMatch(id)
+		setMatchId(id)
+		matchIdRef.current = id
+		setState(null)
+		setBoard(null)
+		boardRef.current = null
+		setMyShips(null)
+		setShips(blankShips())
+		respondedKeyRef.current = null
+		setStage("setup")
+		await refreshMatch(id)
+	}
+
+	async function openMatch(id: bigint) {
+		if (!wallet) return
+		setError(null)
+		setProof(null)
+		try {
+			const s = await getMatch(id)
+			setMatchId(id)
+			matchIdRef.current = id
+			setState(s)
+			rememberMatch(id)
+			respondedKeyRef.current = null
+			const b = await loadBoard(id, wallet.address)
+			const sh = loadShips(id, wallet.address)
+			boardRef.current = b
+			setBoard(b)
+			setMyShips(sh)
+			if (b) {
+				setStage("match")
+			} else if (
+				isParticipant(s, wallet.address) &&
+				s.phase.tag === "Committing"
+			) {
+				setShips(sh ?? blankShips())
+				setStage("setup")
+			} else if (s.phase.tag === "Open" && s.player_a === wallet.address) {
+				setShips(sh ?? blankShips())
+				setStage("setup")
+			} else {
+				setStage("match")
+			}
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e))
+		}
+	}
+
+	async function handleOpenById() {
+		const id = parseMatchId(joinId)
+		if (id === null) {
+			setError("Enter a numeric match id")
+			return
+		}
+		await openMatch(id)
+	}
+
+	// ---------- polling ----------
+
+	useEffect(() => {
+		if (!wallet || matchId === null || stage !== "match") return
+		let cancelled = false
+		let timer: number | undefined
+		const tick = async () => {
+			try {
+				const s = await getMatch(matchId)
+				if (!cancelled) setState(s)
+			} catch {
+				// transient RPC errors: keep polling
+			}
+			if (!cancelled) timer = window.setTimeout(tick, 3000)
+		}
+		void tick()
+		return () => {
+			cancelled = true
+			if (timer) clearTimeout(timer)
+		}
+	}, [wallet, matchId, stage])
+
+	// ---------- setup ----------
+
+	async function handleSetupDone() {
+		if (!wallet || matchId === null) return
+		try {
+			const b = await buildBoard(shipsToCells(ships))
+			saveBoard(matchId, wallet.address, b)
+			saveShips(matchId, wallet.address, ships)
+			boardRef.current = b
+			setBoard(b)
+			setMyShips(ships)
+			setStage("match")
+			const s = state ?? (await refreshMatch(matchId))
+			if (
+				s &&
+				s.phase.tag === "Committing" &&
+				isParticipant(s, wallet.address)
+			) {
+				const res = await withTx("Commit board root", () =>
+					commitBoard(wallet, matchId, b),
+				)
+				if (res.success) await refreshMatch(matchId)
+			}
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e))
+		}
+	}
+
+	// ---------- match actions ----------
+
+	async function handleJoin() {
+		if (!wallet || matchId === null) return
+		const res = await withTx("Join match & escrow stake", () =>
+			joinMatch(wallet, matchId),
+		)
+		if (!res.success) return
+		const s = await refreshMatch(matchId)
+		if (s && !boardRef.current) {
+			setShips(blankShips())
+			setStage("setup")
+		}
+	}
+
+	async function handleCommit() {
+		if (!wallet || matchId === null) return
+		let b = boardRef.current
+		if (!b) {
+			b = await loadBoard(matchId, wallet.address)
+			if (b) {
+				boardRef.current = b
+				setBoard(b)
+				setMyShips(loadShips(matchId, wallet.address))
+			}
+		}
+		if (!b) {
+			setError("No saved fleet on this device. Deploy a fleet first.")
+			return
+		}
+		const res = await withTx("Commit board root", () =>
+			commitBoard(wallet, matchId!, b!),
+		)
+		if (res.success) await refreshMatch(matchId)
+	}
+
+	async function handleFire(index: number) {
+		if (!wallet || !state || matchId === null || busyRef.current) return
+		if (state.phase.tag !== "Playing" || state.has_pending) return
+		if (state.turn !== wallet.address) return
+		const fired = shotsByAttacker(state, wallet.address)
+		if (fired[index]) return
+		const res = await withTx(`Fire at ${coordLabel(index)}`, async () => {
+			const r = await fireAt(wallet, matchId, index)
+			if (r.success) await refreshMatch(matchId)
+			return r
+		})
+		if (res.success) beep(95, 0.2, "sawtooth", 0.04)
+	}
+
+	const autoRespond = useCallback(
+		async (s: MatchState, idx: number, w: ChainWallet, id: bigint) => {
+			let b = boardRef.current
+			if (!b) {
+				b = await loadBoard(id, w.address)
+				if (b) {
+					boardRef.current = b
+					setBoard(b)
+					setMyShips(loadShips(id, w.address))
+				}
+			}
+			if (!b) {
+				setError(
+					"Defender board is not saved on this device, so the Merkle opening cannot be submitted here.",
+				)
+				return
+			}
+			const res = await withTx(
+				`Respond with Merkle opening (${coordLabel(idx)})`,
+				async () => {
+					const r = await respondOpening(w, id, b as CommittedBoard, idx)
+					if (r.success) await refreshMatch(id)
+					return r
+				},
+			)
+			if (res.success && s.moves.length > 0) beep(520, 0.1, "sine", 0.05)
+		},
+		[refreshMatch, withTx],
+	)
+
+	useEffect(() => {
+		if (!wallet || !state || stage !== "match" || matchId === null) return
+		if (busyRef.current) return
+		if (state.phase.tag !== "Playing" || !state.has_pending) return
+		const defender =
+			state.pending_attacker === state.player_a
+				? state.player_b
+				: state.player_a
+		if (defender !== wallet.address) return
+		const idx = pendingIndex(state)
+		if (idx === null) return
+		const key = `${state.id.toString()}:${state.moves.length}:${state.pending_x}:${state.pending_y}`
+		if (respondedKeyRef.current === key) return
+		respondedKeyRef.current = key
+		void autoRespond(state, idx, wallet, matchId)
+	}, [state, wallet, stage, matchId, busy, retryTick, autoRespond])
+
+	function retryRespond() {
+		respondedKeyRef.current = null
+		setError(null)
+		setProof(null)
+		setRetryTick((x) => x + 1)
+	}
+
+	async function handleReveal() {
+		if (!wallet || !state || matchId === null) return
+		let b = boardRef.current
+		if (!b) {
+			b = await loadBoard(matchId, wallet.address)
+			if (b) {
+				boardRef.current = b
+				setBoard(b)
+				setMyShips(loadShips(matchId, wallet.address))
+			}
+		}
+		if (!b) {
+			setError("No saved fleet on this device to reveal.")
+			return
+		}
+		const moves = (state.moves as Move[])
+			.filter((m) => m.defender === wallet.address)
+			.map((m) => ({
+				index: Number(m.y) * N + Number(m.x),
+				result: Number(m.result),
+			}))
+		const check = await verifyReveal(b.root, b, moves)
+		if (!check.ok) {
+			setError(
+				`Local reveal check failed: ${check.reason ?? "unknown"}. Not submitting an invalid reveal.`,
+			)
+			return
+		}
+		const res = await withTx("Reveal fleet & settle", () =>
+			revealBoard(wallet, matchId!, b!),
+		)
+		if (res.success) await refreshMatch(matchId)
+	}
+
+	async function handleClaimTimeout() {
+		if (!wallet || !state || matchId === null) return
+		const inactive = mustActPlayer(state)
+		if (!inactive || inactive === wallet.address) return
+		const res = await withTx("Claim timeout win", () =>
+			claimTimeout(wallet, matchId, inactive),
+		)
+		if (res.success) await refreshMatch(matchId)
+	}
+
+	async function handleCancel() {
+		if (!wallet || matchId === null) return
+		const res = await withTx("Cancel unjoined match & refund", () =>
+			cancelUnjoined(wallet, matchId),
+		)
+		if (res.success) await refreshMatch(matchId)
+	}
+
+	function resetToLobby() {
+		setStage("lobby")
+		setMatchId(null)
+		matchIdRef.current = null
+		setState(null)
+		setBoard(null)
+		boardRef.current = null
+		setMyShips(null)
+		setProof(null)
+		setError(null)
+		respondedKeyRef.current = null
+	}
+
+	// ---------- render ----------
+
+	if (restoring) {
+		return (
+			<div className="card">
+				<div className="proof">
+					<div className="radar" />
+					<span>restoring session…</span>
+				</div>
+			</div>
+		)
+	}
+
+	return (
+		<div style={{ display: "grid", gap: 10 }}>
+			<div className="lbl">
+				<span>Stellar testnet duel</span>
+				<button
+					className="pill od-mute"
+					onClick={onExit}
+					style={{ cursor: "pointer" }}
+				>
+					← home
+				</button>
+			</div>
+
+			{!wallet ? (
+				<div className="card" style={{ display: "grid", gap: 10 }}>
+					<h2 style={{ fontSize: 20 }}>Connect for testnet play</h2>
+					<p style={{ margin: 0, color: "#cfeee2" }}>
+						Every action is a real Stellar testnet transaction against the game
+						contract{" "}
+						<a
+							href={explorerContract(GAME_CONTRACT_ID)}
+							target="_blank"
+							rel="noreferrer"
+						>
+							{shortAddr(GAME_CONTRACT_ID)}
+						</a>
+						.
+					</p>
+					{!passkeyHostOk ? (
+						<p style={{ margin: 0, color: "var(--od-amber)" }}>
+							Passkeys need a domain (WebAuthn rejects the IP{" "}
+							{window.location.hostname}). Open this app at{" "}
+							<code>http://localhost:{window.location.port || "5173"}</code>{" "}
+							to use passkeys, or continue with the browser keypair fallback.
+						</p>
+					) : null}
+					<label className="on" htmlFor="od-passkey-name">
+						Passkey username
+					</label>
+					<input
+						id="od-passkey-name"
+						className="od-input"
+						value={username}
+						onChange={(e) => setUsername(e.target.value)}
+						placeholder="commander@orbit-duel"
+					/>
+					<button
+						className="btn"
+						disabled={walletBusy || !passkeyHostOk}
+						onClick={() => void handleCreatePasskey()}
+					>
+						{walletBusy ? "Working…" : "Create passkey wallet"}
+					</button>
+					<button
+						className="btn ghost"
+						disabled={walletBusy || !passkeyHostOk}
+						onClick={() => void handleSignInPasskey()}
+					>
+						Sign in with passkey
+					</button>
+					<button
+						className="btn ghost"
+						disabled={walletBusy}
+						onClick={() => void handleBrowserWallet()}
+					>
+						Continue with browser keypair (fallback)
+					</button>
+					<p className="on" style={{ margin: 0 }}>
+						Passkey = OpenZeppelin smart account on testnet. Creating a wallet
+						uses one WebAuthn passkey ceremony; approving the expiring session
+						key uses one passkey prompt; after that every shot is signed by the
+						session key in sessionStorage with zero prompts. The browser
+						keypair fallback is NOT a passkey and is labelled as such.
+					</p>
+					{walletError ? (
+						<p style={{ margin: 0, color: "var(--od-hit)" }}>{walletError}</p>
+					) : null}
+				</div>
+			) : (
+				<>
+					<div className="card" style={{ display: "grid", gap: 8 }}>
+						<div className="lbl">
+							<span>
+								{wallet.kind === "passkey"
+									? "Passkey smart account"
+									: "Browser keypair · fallback"}
+							</span>
+							<span>
+								{balance !== null ? `${formatXlm(balance)} XLM` : "…"}
+							</span>
+						</div>
+						<div className="od-addr">{wallet.address}</div>
+						<div className="stats">
+							<span className="pill">
+								{wallet.kind === "passkey"
+									? "SESSION KEY · ZERO SHOT PROMPTS"
+									: "NOT A PASSKEY"}
+							</span>
+							{wallet.session ? (
+								<span className="pill">
+									RULE {wallet.session.ruleId} · EXPIRES LEDGER{" "}
+									{wallet.session.validUntil}
+								</span>
+							) : null}
+							<span className="pill">TESTNET ONLY</span>
+						</div>
+						<button
+							className="btn ghost"
+							disabled={walletBusy || busy}
+							onClick={() => void handleDisconnect()}
+						>
+							Disconnect
+						</button>
+					</div>
+
+					{stage === "setup" && matchId !== null ? (
+						<>
+							<div className="card" style={{ fontSize: 12 }}>
+								Match #{matchId.toString()} ·{" "}
+								{state ? phaseLabel(state) : "loading…"} · choose your fleet.
+								Only the SHA-256 Merkle root goes on-chain; cells and salts stay
+								on this device until reveal.
+							</div>
+							<Setup
+								ships={ships}
+								setShips={setShips}
+								onGo={() => void handleSetupDone()}
+								goLabel={
+									state?.phase.tag === "Committing"
+										? "Commit board & fight"
+										: "Save fleet & continue"
+								}
+							/>
+						</>
+					) : null}
+
+					{stage === "lobby" ? (
+						<>
+							<div className="card" style={{ display: "grid", gap: 8 }}>
+								<h2 style={{ fontSize: 18 }}>Create a staked match</h2>
+								<label className="on" htmlFor="od-stake">
+									Stake (XLM)
+								</label>
+								<input
+									id="od-stake"
+									className="od-input"
+									type="number"
+									min="0.1"
+									step="0.1"
+									value={stakeXlm}
+									onChange={(e) => setStakeXlm(e.target.value)}
+								/>
+								<label className="on" htmlFor="od-timeout">
+									Turn timeout (seconds)
+								</label>
+								<input
+									id="od-timeout"
+									className="od-input"
+									type="number"
+									min="10"
+									step="10"
+									value={timeoutSec}
+									onChange={(e) => setTimeoutSec(e.target.value)}
+								/>
+								<button
+									className="btn"
+									disabled={busy}
+									onClick={() => void handleCreateMatch()}
+								>
+									Create match · escrow {stakeXlm} XLM
+								</button>
+								<p className="on" style={{ margin: 0 }}>
+									Escrow and payout use the native XLM Stellar Asset Contract
+									on testnet. USDC comes in step 2.
+								</p>
+							</div>
+							<div className="card" style={{ display: "grid", gap: 8 }}>
+								<h2 style={{ fontSize: 18 }}>Join a match</h2>
+								<input
+									className="od-input"
+									inputMode="numeric"
+									placeholder="Match id"
+									value={joinId}
+									onChange={(e) => setJoinId(e.target.value)}
+								/>
+								<button
+									className="btn ghost"
+									disabled={busy}
+									onClick={() => void handleOpenById()}
+								>
+									Open match
+								</button>
+								{savedMatches.length ? (
+									<div className="stats">
+										{savedMatches.map((id) => (
+											<button
+												key={id.toString()}
+												className="pill od-mute"
+												style={{ cursor: "pointer" }}
+												onClick={() => void openMatch(id)}
+											>
+												#{id.toString()}
+											</button>
+										))}
+									</div>
+								) : null}
+							</div>
+						</>
+					) : null}
+
+					{stage === "match" && matchId !== null ? (
+						<ChainMatchView
+							wallet={wallet}
+							matchId={matchId}
+							state={state}
+							myShips={myShips}
+							board={board}
+							busy={busy}
+							proof={proof}
+							onRefresh={() => void refreshMatch(matchId)}
+							onJoin={() => void handleJoin()}
+							onCommit={() => void handleCommit()}
+							onDeployFleet={() => {
+								setShips(blankShips())
+								setStage("setup")
+							}}
+							onFire={(i) => void handleFire(i)}
+							onReveal={() => void handleReveal()}
+							onClaimTimeout={() => void handleClaimTimeout()}
+							onCancel={() => void handleCancel()}
+							onRetryRespond={retryRespond}
+							onNewMatch={resetToLobby}
+							onPlaySound={(kind) => {
+								if (kind === "hit") {
+									boom()
+									buzz(40)
+								} else if (kind === "miss") {
+									beep(540, 0.14, "sine", 0.06)
+								}
+							}}
+						/>
+					) : null}
+
+					{error ? (
+						<div
+							className="card"
+							style={{ display: "grid", gap: 8, borderColor: "var(--od-hit)" }}
+						>
+							<b style={{ color: "var(--od-hit)" }}>Transaction / game error</b>
+							<p style={{ margin: 0, fontSize: 12, wordBreak: "break-word" }}>
+								{error}
+							</p>
+							<button className="btn ghost" onClick={() => setError(null)}>
+								Dismiss
+							</button>
+						</div>
+					) : null}
+
+					{log.length ? (
+						<div className="card od-log">
+							<div className="lbl">
+								<span>On-chain transactions</span>
+								<span>{log.length} shown</span>
+							</div>
+							{log.map((e) => (
+								<p key={e.id}>
+									<span
+										style={{
+											color:
+												e.status === "success"
+													? "var(--od-phos)"
+													: "var(--od-hit)",
+										}}
+									>
+										{e.status === "success" ? "✓" : "✕"}
+									</span>{" "}
+									{e.label}
+									{e.hash ? (
+										<>
+											{" · "}
+											<a
+												href={explorerTx(e.hash)}
+												target="_blank"
+												rel="noreferrer"
+											>
+												{e.hash.slice(0, 10)}… ↗
+											</a>
+										</>
+									) : null}
+									{e.error ? (
+										<span style={{ color: "var(--od-hit)" }}> · {e.error}</span>
+									) : null}
+								</p>
+							))}
+						</div>
+					) : null}
+
+					<div className="foot">
+						Real testnet play · every move is a Soroban transaction ·{" "}
+						<a
+							href={explorerContract(GAME_CONTRACT_ID)}
+							target="_blank"
+							rel="noreferrer"
+						>
+							game contract
+						</a>{" "}
+						· stake asset{" "}
+						<a
+							href={explorerContract(XLM_SAC)}
+							target="_blank"
+							rel="noreferrer"
+						>
+							XLM SAC
+						</a>
+					</div>
+				</>
+			)}
+		</div>
+	)
+}
+
+function ChainMatchView({
+	wallet,
+	matchId,
+	state,
+	myShips,
+	board,
+	busy,
+	proof,
+	onRefresh,
+	onJoin,
+	onCommit,
+	onDeployFleet,
+	onFire,
+	onReveal,
+	onClaimTimeout,
+	onCancel,
+	onRetryRespond,
+	onNewMatch,
+	onPlaySound,
+}: {
+	wallet: ChainWallet
+	matchId: bigint
+	state: MatchState | null
+	myShips: Ship[] | null
+	board: CommittedBoard | null
+	busy: boolean
+	proof: ProofState
+	onRefresh: () => void
+	onJoin: () => void
+	onCommit: () => void
+	onDeployFleet: () => void
+	onFire: (index: number) => void
+	onReveal: () => void
+	onClaimTimeout: () => void
+	onCancel: () => void
+	onRetryRespond: () => void
+	onNewMatch: () => void
+	onPlaySound: (kind: "hit" | "miss") => void
+}) {
+	const me = wallet.address
+	const lastPlayedRef = useRef<string>("")
+	const moves = state ? (state.moves as Move[]) : []
+	const lastOnMeForSound = [...moves].reverse().find((m) => m.defender === me)
+
+	useEffect(() => {
+		if (!lastOnMeForSound) return
+		const key = `${moves.length}:${lastOnMeForSound.x}:${lastOnMeForSound.y}:${lastOnMeForSound.result}`
+		if (lastPlayedRef.current === key) return
+		lastPlayedRef.current = key
+		onPlaySound(Number(lastOnMeForSound.result) === 1 ? "hit" : "miss")
+	}, [moves.length, lastOnMeForSound, onPlaySound])
+
+	if (!state) {
+		return (
+			<div className="card" style={{ display: "grid", gap: 8 }}>
+				<div className="lbl">
+					<span>Match #{matchId.toString()}</span>
+					<button className="pill od-mute" onClick={onRefresh}>
+						refresh
+					</button>
+				</div>
+				<div className="proof">
+					<div className="radar" />
+					<span>loading match state from Stellar…</span>
+				</div>
+			</div>
+		)
+	}
+
+	const participant = isParticipant(state, me)
+	const myCommit = state.player_a === me ? state.commitment_a : state.commitment_b
+	const myRevealed = state.player_a === me ? state.revealed_a : state.revealed_b
+	const opponent = opponentOf(state, me)
+	const mustAct = mustActPlayer(state)
+	const canClaim =
+		participant &&
+		deadlineReached(state) &&
+		mustAct !== null &&
+		mustAct !== me
+	const secondsLeft = Math.max(
+		0,
+		Number(state.deadline) - Math.floor(Date.now() / 1000),
+	)
+
+	const myShotsOnEnemy =
+		state.phase.tag === "Playing" || state.phase.tag === "Reveal" || state.phase.tag === "Finished"
+			? shotsByAttacker(state, me)
+			: Array<number>(36).fill(0)
+	const enemyShotsOnMe = opponent
+		? shotsByAttacker(state, opponent)
+		: Array<number>(36).fill(0)
+	const hitsOnEnemy = hitCount(myShotsOnEnemy)
+	const hitsOnMe = hitCount(enemyShotsOnMe)
+
+	const lastMineOnEnemy = [...moves]
+		.reverse()
+		.find((m) => m.attacker === me)
+	const lastOnMe = [...moves].reverse().find((m) => m.defender === me)
+	const lastEnemy = lastMineOnEnemy
+		? {
+				i: Number(lastMineOnEnemy.y) * N + Number(lastMineOnEnemy.x),
+				n: moves.length,
+			}
+		: null
+	const lastMe = lastOnMe
+		? { i: Number(lastOnMe.y) * N + Number(lastOnMe.x), n: moves.length }
+		: null
+
+	const pendingIdx = pendingIndex(state)
+	const defenderIsMe =
+		state.has_pending && state.pending_attacker !== me && participant
+
+	let statusLine = "Waiting for opponent."
+	if (state.phase.tag === "Open") {
+		statusLine =
+			state.player_a === me
+				? "Waiting for an opponent to join this match."
+				: "Match is open. Join to escrow your stake and deploy."
+	} else if (state.phase.tag === "Committing") {
+		statusLine = myCommit
+			? "Your commitment is on Stellar. Waiting for opponent's commitment."
+			: board
+				? "Commit your board root on Stellar."
+				: "Deploy your fleet to build the commitment root."
+	} else if (state.phase.tag === "Playing") {
+		if (state.has_pending) {
+			statusLine =
+				state.pending_attacker === me
+					? `Shot fired at ${pendingIdx !== null ? coordLabel(pendingIdx) : "?"}. Waiting for opponent to open the committed leaf.`
+					: `Opening opponent's shot at ${pendingIdx !== null ? coordLabel(pendingIdx) : "?"} with salt + Merkle path…`
+		} else if (state.turn === me) {
+			statusLine = "Your turn. Tap enemy waters to fire."
+		} else {
+			statusLine = "Waiting for opponent to fire."
+		}
+	} else if (state.phase.tag === "Reveal") {
+		statusLine = myRevealed
+			? "Your reveal is accepted on Stellar. Waiting for opponent's reveal."
+			: "Reveal your fleet and salts to settle the pot."
+	} else if (state.phase.tag === "Finished") {
+		statusLine = "Match settled on Stellar."
+	} else if (state.phase.tag === "Cancelled") {
+		statusLine = "Match cancelled; stake refunded to creator."
+	}
+
+	const winner = state.winner
+	const won = state.phase.tag === "Finished" && winner === me
+	const pot = state.stake * 2n
+
+	return (
+		<div style={{ display: "grid", gap: 10 }}>
+			<div className="card" style={{ display: "grid", gap: 8 }}>
+				<div className="lbl">
+					<span>
+						Match #{state.id.toString()} · {phaseLabel(state)}
+					</span>
+					<button className="pill od-mute" onClick={onRefresh}>
+						refresh
+					</button>
+				</div>
+				<div className="stats">
+					<span className="pill">
+						STAKE <b>{formatXlm(state.stake)} XLM</b>
+					</span>
+					<span className="pill">
+						POT <b>{formatXlm(pot)} XLM</b>
+					</span>
+					<span className="pill">
+						{state.phase.tag === "Finished" || state.phase.tag === "Cancelled"
+							? "SETTLED"
+							: `DEADLINE ${secondsLeft}s`}
+					</span>
+				</div>
+				<div className="rootline" style={{ textAlign: "left" }}>
+					you {shortAddr(me)} · opponent{" "}
+					{opponent ? shortAddr(opponent) : "—"} · stake asset XLM SAC
+				</div>
+				<div className="on" data-testid="chain-status" style={{ margin: 0 }}>
+					{statusLine}
+				</div>
+				<div className="proof" aria-live="polite">
+					{proof ? (
+						proof.kind === "verifying" ? (
+							<>
+								<div className="radar" />
+								<span>{proof.text}…</span>
+							</>
+						) : proof.kind === "verified" ? (
+							<span className="ok">
+								✓ {proof.text.toUpperCase()} ·{" "}
+								<a
+									href={explorerTx(proof.hash)}
+									target="_blank"
+									rel="noreferrer"
+								>
+									{proof.hash.slice(0, 12)}… ↗
+								</a>
+							</span>
+						) : (
+							<span style={{ color: "var(--od-hit)" }}>✕ {proof.text}</span>
+						)
+					) : (
+						<span style={{ color: "#8fb8a8" }}>last action status</span>
+					)}
+				</div>
+			</div>
+
+			{state.phase.tag === "Open" && !participant ? (
+				<div className="card" style={{ display: "grid", gap: 8 }}>
+					<b>Open match · stake {formatXlm(state.stake)} XLM</b>
+					<p style={{ margin: 0, fontSize: 12 }}>
+						Join escrows the same stake from your wallet. The creator is{" "}
+						{shortAddr(state.player_a)}.
+					</p>
+					<button className="btn" disabled={busy} onClick={onJoin}>
+						Join match &amp; escrow {formatXlm(state.stake)} XLM
+					</button>
+				</div>
+			) : null}
+
+			{state.phase.tag === "Open" && state.player_a === me ? (
+				<div className="card" style={{ display: "grid", gap: 8 }}>
+					<p style={{ margin: 0, fontSize: 12 }}>
+						Waiting for an opponent to join match #{state.id.toString()}. Share
+						the match id; they can open it from the lobby.
+					</p>
+					{board ? (
+						<p className="on" style={{ margin: 0 }}>
+							Fleet ready on this device · root 0x
+							{Array.from(board.root)
+								.slice(0, 4)
+								.map((b) => b.toString(16).padStart(2, "0"))
+								.join("")}
+							… will be committed once joined.
+						</p>
+					) : null}
+					<button className="btn ghost" disabled={busy} onClick={onCancel}>
+						Cancel match &amp; refund stake
+					</button>
+				</div>
+			) : null}
+
+			{state.phase.tag === "Committing" && participant && !myCommit ? (
+				<div className="card" style={{ display: "grid", gap: 8 }}>
+					<p style={{ margin: 0, fontSize: 12 }}>
+						Commit the SHA-256 Merkle root of your fleet. Cells and salts stay
+						off-chain on this device until the reveal phase.
+					</p>
+					{board ? (
+						<button className="btn" disabled={busy} onClick={onCommit}>
+							Commit board root on Stellar
+						</button>
+					) : (
+						<button className="btn" disabled={busy} onClick={onDeployFleet}>
+							Deploy fleet
+						</button>
+					)}
+				</div>
+			) : null}
+
+			{state.phase.tag === "Playing" || state.phase.tag === "Reveal" || state.phase.tag === "Finished" ? (
+				<>
+					<div className="fleets">
+						<Fleet
+							ships={myShips ?? []}
+							shots={enemyShotsOnMe}
+							color="#5cffb1"
+							name={`Your fleet · ${hitsOnMe}/7 hit`}
+						/>
+						<Fleet
+							ships={[]}
+							shots={myShotsOnEnemy}
+							color="#ff6a55"
+							name={`Enemy · ${hitsOnEnemy}/7 hit`}
+						/>
+					</div>
+					<div className="lbl">
+						<span>Enemy waters · hidden fleet</span>
+						<span>
+							{state.phase.tag === "Playing"
+								? state.turn === me
+									? "your turn"
+									: "opponent turn"
+								: phaseLabel(state)}
+						</span>
+					</div>
+					<IsoBoard
+						id="e"
+						ships={[]}
+						shots={myShotsOnEnemy}
+						hot={
+							state.phase.tag === "Playing" &&
+							state.turn === me &&
+							!state.has_pending &&
+							!busy
+						}
+						onCell={(i) => {
+							if (
+								!busy &&
+								state.phase.tag === "Playing" &&
+								state.turn === me &&
+								!state.has_pending
+							) {
+								onFire(i)
+							}
+						}}
+						last={lastEnemy}
+					/>
+					<div className="lbl">
+						<span>Your waters</span>
+						<span>{hitsOnMe}/7 taken</span>
+					</div>
+					<IsoBoard
+						id="m"
+						ships={myShips ?? []}
+						shots={enemyShotsOnMe}
+						small
+						last={lastMe}
+					/>
+				</>
+			) : null}
+
+			{defenderIsMe ? (
+				<div className="card" style={{ display: "grid", gap: 8 }}>
+					<p style={{ margin: 0, fontSize: 12 }}>
+						Submitting the opened leaf (result bit, 32-byte salt, 6-level Merkle
+						path) for {pendingIdx !== null ? coordLabel(pendingIdx) : "?"} as a
+						testnet transaction. No passkey prompt: the session key signs it.
+					</p>
+					<button className="btn ghost" disabled={busy} onClick={onRetryRespond}>
+						Retry opening
+					</button>
+				</div>
+			) : null}
+
+			{state.phase.tag === "Reveal" && participant && !myRevealed ? (
+				<div className="card" style={{ display: "grid", gap: 8 }}>
+					<p style={{ margin: 0, fontSize: 12 }}>
+						Reveal all 36 cells and 64 salts. The contract verifies the root and
+						every shot response; an invalid reveal forfeits the pot.
+					</p>
+					<button className="btn" disabled={busy} onClick={onReveal}>
+						Reveal fleet &amp; settle
+					</button>
+				</div>
+			) : null}
+
+			{canClaim ? (
+				<div className="card" style={{ display: "grid", gap: 8 }}>
+					<p style={{ margin: 0, fontSize: 12 }}>
+						Deadline reached. {mustAct ? shortAddr(mustAct) : "Opponent"} failed
+						to act; claim the timeout win on-chain.
+					</p>
+					<button className="btn" disabled={busy} onClick={onClaimTimeout}>
+						Claim timeout win
+					</button>
+				</div>
+			) : null}
+
+			{state.phase.tag === "Finished" ? (
+				<div
+					className="card"
+					style={{ display: "grid", gap: 10, textAlign: "center" }}
+				>
+					<div
+						className="big disp"
+						style={{
+							fontSize: 34,
+							color: won ? "var(--od-phos)" : "var(--od-hit)",
+						}}
+					>
+						{won ? "VICTORY" : "DEFEATED"}
+					</div>
+					<div style={{ fontSize: 12 }}>
+						Winner: {winner ? shortAddr(winner) : "—"} · pot{" "}
+						{formatXlm(pot)} XLM paid on Stellar.
+					</div>
+					<div className="pill" style={{ justifySelf: "center" }}>
+						{state.revealed_a && state.revealed_b
+							? "✓ BOTH REVEALS VERIFIED ON STELLAR"
+							: "SETTLED ON STELLAR · TIMEOUT/FORFEIT"}
+					</div>
+					<button className="btn" onClick={onNewMatch}>
+						New match
+					</button>
+				</div>
+			) : null}
+
+			{state.phase.tag === "Cancelled" ? (
+				<div className="card" style={{ display: "grid", gap: 10 }}>
+					<b>Match cancelled</b>
+					<p style={{ margin: 0, fontSize: 12 }}>
+						The creator's stake was refunded by the contract.
+					</p>
+					<button className="btn" onClick={onNewMatch}>
+						New match
+					</button>
+				</div>
+			) : null}
+		</div>
+	)
+}

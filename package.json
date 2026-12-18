@@ -23,5 +23,8 @@
     "@theahaco/ts-config": "1.3.2",
     "prettier": "3.10.3"
   },
-  "prettier": "@theahaco/ts-config/prettier"
+  "prettier": "@theahaco/ts-config/prettier",
+  "dependencies": {
+    "@openzeppelin/relayer-plugin-channels": "0.21.1"
+  }
 }
