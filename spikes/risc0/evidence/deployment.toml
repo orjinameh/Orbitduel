@@ -1,0 +1,25 @@
+# RISC Zero Stellar Deployment Configuration
+# Managed by scripts/manage.sh — auto-updated after deploy/management operations
+
+
+[chains.stellar-testnet]
+name = "Stellar Testnet"
+admin = "GDOAYV7XFZ5HRZUWG6AOVFR3V3SKLSJBSGVM4WT5M7YFT23DF2SXSXBO"
+router = "CA6JXPANNSHNIVFSQRL3YTY34LJTGPYKXYCNRBYXX4XFQDTVQV6DY4VK"
+timelock-controller = "CCAHFGIMK7PHHTRREAVCKA2VEMXYDEWTLGJYT7CNWNA43XSM4D3G4LLQ"
+timelock-delay = 0
+
+[[chains.stellar-testnet.verifiers]]
+name = "groth16-verifier"
+version = "3.0.0"
+selector = "73c457ba"
+verifier = "CDQRWCAYEYF4IVX52H3KBROMX4LO5C4NE52E3CKOXQLSM7UNE3DRMEPH"
+estop = "CBKV34QRP2HCAWJFMSQBP7R2IQ2WUW2YGSGWBHXEJIKHUQQ5VQV5NJBX"
+unroutable = false
+
+[chains.stellar-mainnet]
+name = "Stellar Mainnet"
+admin = ""
+router = ""
+timelock-controller = ""
+timelock-delay = 604800

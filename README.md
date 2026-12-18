@@ -90,7 +90,7 @@ REAL_VS_MOCKED.md    Honest real/partial/mocked/cut matrix
 - **x402 on Stellar testnet** — REAL standalone spike via OpenZeppelin's testnet facilitator with canonical testnet USDC (0.001 USDC payment settled on-chain, tx `e769c9d237411577d4e992e25d4a41cc9f312c572874d3eba311d7ff1696f386`). See [`spikes/x402/REPORT.md`](./spikes/x402/REPORT.md). Not wired into the app.
 - **Noir/UltraHonk verifier (archived)** — REAL on testnet but **non-ZK** (`UltraKeccakFlavor`, no witness hiding), therefore **not used for hidden boards**. Evidence in `REAL_VS_MOCKED.md` and `spikes/noir-ultrahonk/`.
 - **Passkey smart account + session key** — REAL standalone spike on testnet via `smart-account-kit@0.11.1` + OpenZeppelin Channels: passkey-deployed smart account, expiring `CallContract` session rule, ephemeral Ed25519 key sent 0.1 XLM with zero WebAuthn prompts, rejected outside scope/after expiry. See [`spikes/passkey/REPORT.md`](./spikes/passkey/REPORT.md). Not wired into the app yet.
-- **RISC Zero Groth16** — see [`REAL_VS_MOCKED.md`](./REAL_VS_MOCKED.md) for current status and `spikes/risc0/`.
+- **RISC Zero Groth16** — PARTIAL standalone spike: deployed the unaudited `stellar-risc0-verifier` stack on testnet and verified the upstream **RISC Zero 3.0.0** fixture directly and through the router, with tampered inputs rejected. **Blocked for any ZK claim:** the repo is pinned to superseded 3.0.0 parameters affected by RISC Zero 3.1.0/3.2.0 soundness fixes; no fresh proof or Orbit Duel circuit was built. See [`spikes/risc0/REPORT.md`](./spikes/risc0/REPORT.md).
 
 ## Credits / built with
 

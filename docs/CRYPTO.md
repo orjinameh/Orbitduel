@@ -44,7 +44,7 @@ Security of the opening: a defender cannot lie about a cell without finding a SH
 - No zero-knowledge proof is used in Tier 1.
 - The board is hidden during play by salted SHA-256 commitments and selective openings, not by a ZK verifier.
 - The Noir/UltraHonk spike under `spikes/noir-ultrahonk/` is archived evidence only. Its verifier works on testnet but only supports the **non-ZK `UltraKeccakFlavor`** (no witness hiding), so it is **not used for hidden data**.
-- RISC Zero Groth16 on testnet (`NethermindEth/stellar-risc0-verifier`) is an unaudited stretch experiment only; do not claim ZK unless it is verified on testnet and wired in.
+- RISC Zero Groth16 on testnet (`NethermindEth/stellar-risc0-verifier`) is an unaudited stretch spike only: it mechanically verified an upstream 3.0.0 fixture on testnet, but the repo is pinned to superseded parameters with known 3.1.0/3.2.0 soundness fixes and no fresh proof was generated. Do not use it for stakes or claim ZK.
 
 ## UI wording
 

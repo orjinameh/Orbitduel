@@ -25,7 +25,7 @@ Mixtape references are from the hackathon description; check the Resources tab f
 
 ## Tier 3 — ambitious, only if Tiers 1–2 are 100% locked and bug-free
 Be ruthless here. Tiers 1 and 2 already cover provably-fair commitments, passkeys/smart accounts, stablecoins, x402/agent wallets, agent tooling (Stellar Skills/Raven MCP/CLI) and oracle quotes. Do not dilute the core. Pick only the Tier 3 items that do not complicate multi-asset escrow (USDC/EURC/PYUSD/USDT0 staying clean is higher value than any single Tier 3 item). Skip Confidential Tokens if it complicates escrow.
-- [ ] Stretch: RISC Zero Groth16 receipt verified on testnet (`NethermindEth/stellar-risc0-verifier`). Only claim ZK if this (or another ZK verifier) is actually verified on testnet.
+- [ ] Stretch: RISC Zero Groth16 receipt verified on testnet (`NethermindEth/stellar-risc0-verifier`). Attempted in `spikes/risc0/`: upstream 3.0.0 fixture verified on testnet, but repo is unaudited and pinned to superseded 3.0.0 params (3.1.0/3.2.0 soundness fixes). Cut for submission; no ZK claim.
 - [ ] Confidential Tokens for hidden stake amounts, if the library fits.
 - [ ] Idle pot earns yield (Blend v2.1) or swap-on-payout (Curve/Sushi).
 - [ ] Fund a wager cross-chain (CCTP / Axelar / LayerZero).
