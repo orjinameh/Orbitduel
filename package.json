@@ -10,7 +10,7 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "demo": "pnpm --filter @stellar-scaffold/ui-react exec vite --host 127.0.0.1 --port 5173",
-    "test:unit": "node --test tests/boardPersistence.test.ts"
+    "test:unit": "node --test tests/*.test.ts"
   },
   "workspaces": [
     "app",
@@ -30,7 +30,8 @@
     "@stellar/stellar-sdk": "17.4.0",
     "@x402/core": "2.34.0",
     "@x402/fetch": "2.34.0",
-    "@x402/stellar": "2.34.0"
+    "@x402/stellar": "2.34.0",
+    "snarkjs": "0.7.5"
   },
   "packageManager": "pnpm@12.16.1",
   "engines": {

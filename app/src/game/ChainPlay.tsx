@@ -7,7 +7,6 @@ import {
 	N,
 	type Ship,
 	shipsToCells,
-	verifyReveal,
 } from "./board"
 import { Fleet, IsoBoard } from "./IsoBoard"
 import { Setup } from "./Setup"
@@ -31,7 +30,6 @@ import {
 	opponentOf,
 	pendingIndex,
 	respondOpening,
-	revealBoard,
 	saveBoard,
 	saveShips,
 	shotsByAttacker,
@@ -57,6 +55,7 @@ import {
 	type AssetSymbol,
 } from "./chain/config"
 import { postWithX402 } from "./chain/x402"
+import { proveFleet } from "./chain/prover"
 import type { MatchState, Move } from "./chain/gameClient"
 
 function errorText(e: unknown): string {
@@ -214,8 +213,6 @@ const phaseLabel = (state: MatchState) => {
 			return "committing boards"
 		case "Playing":
 			return "battle"
-		case "Reveal":
-			return "reveal fleets"
 		case "Finished":
 			return "finished · settled"
 		case "Cancelled":
@@ -431,7 +428,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 					addLog({ label, hash: res.hash, status: "success" })
 					setProof({
 						kind: "verified",
-						text: "verified on Stellar",
+						text: "verified on-chain",
 						hash: res.hash,
 					})
 					void refreshBalances()
@@ -445,6 +442,72 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			} catch (e) {
 				const msg = errorText(e)
 				addLog({ label, status: "failed", error: msg })
+				setProof({ kind: "error", text: msg })
+				setError(msg)
+				return { success: false, error: msg }
+			} finally {
+				busyRef.current = false
+				setBusy(false)
+			}
+		},
+		[addLog, refreshBalances],
+	)
+
+	// Commit flow: prove the legal fleet locally in the browser ("proving
+	// fleet…"), then submit the Poseidon root + Groth16 proof on-chain
+	// ("verified on-chain" with the tx link). Cells/salts/hints never leave
+	// this device.
+	const withProvenCommit = useCallback(
+		async (
+			walletArg: ChainWallet,
+			id: bigint,
+			b: CommittedBoard,
+		): Promise<SubmitResult> => {
+			if (busyRef.current) {
+				return {
+					success: false,
+					error: "Another transaction is still submitting",
+				}
+			}
+			busyRef.current = true
+			setBusy(true)
+			setError(null)
+			setProof({ kind: "verifying", text: "proving fleet" })
+			try {
+				const fleet = await proveFleet(b, id, walletArg.address)
+				setProof({ kind: "verifying", text: "verifying on-chain" })
+				const res = await commitBoard(walletArg, id, b, fleet.proof)
+				if (res.success && res.hash) {
+					addLog({
+						label: "Commit fleet proof (Groth16)",
+						hash: res.hash,
+						status: "success",
+					})
+					setProof({
+						kind: "verified",
+						text: "verified on-chain",
+						hash: res.hash,
+					})
+					void refreshBalances()
+					return res
+				}
+				const msg = res.error ?? "Transaction failed"
+				addLog({
+					label: "Commit fleet proof (Groth16)",
+					hash: res.hash,
+					status: "failed",
+					error: msg,
+				})
+				setProof({ kind: "error", text: msg })
+				setError(msg)
+				return res
+			} catch (e) {
+				const msg = errorText(e)
+				addLog({
+					label: "Commit fleet proof (Groth16)",
+					status: "failed",
+					error: msg,
+				})
 				setProof({ kind: "error", text: msg })
 				setError(msg)
 				return { success: false, error: msg }
@@ -917,9 +980,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				s.phase.tag === "Committing" &&
 				isParticipant(s, wallet.address)
 			) {
-				const res = await withTx("Commit board root", () =>
-					commitBoard(wallet, matchId, b),
-				)
+				const res = await withProvenCommit(wallet, matchId, b)
 				if (!res.success) return
 				await refreshMatch(matchId)
 				setStage("match")
@@ -963,9 +1024,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			setError("No saved fleet on this device. Deploy a fleet first.")
 			return
 		}
-		const res = await withTx("Commit board root", () =>
-			commitBoard(wallet, matchId!, b!),
-		)
+		const res = await withProvenCommit(wallet, matchId, b)
 		if (res.success) {
 			await refreshMatch(matchId)
 			void triggerAgent(matchId)
@@ -1047,43 +1106,6 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		setError(null)
 		setProof(null)
 		setRetryTick((x) => x + 1)
-	}
-
-	async function handleReveal() {
-		if (!wallet || !state || matchId === null) return
-		let b = boardRef.current
-		if (!b) {
-			b = await loadBoard(matchId, wallet.address)
-			if (b) {
-				boardRef.current = b
-				setBoard(b)
-				setMyShips(loadShips(matchId, wallet.address))
-			}
-		}
-		if (!b) {
-			setError("No saved fleet on this device to reveal.")
-			return
-		}
-		const moves = (state.moves as Move[])
-			.filter((m) => m.defender === wallet.address)
-			.map((m) => ({
-				index: Number(m.y) * N + Number(m.x),
-				result: Number(m.result),
-			}))
-		const check = await verifyReveal(b.root, b, moves)
-		if (!check.ok) {
-			setError(
-				`Local reveal check failed: ${check.reason ?? "unknown"}. Not submitting an invalid reveal.`,
-			)
-			return
-		}
-		const res = await withTx("Reveal fleet & settle", () =>
-			revealBoard(wallet, matchId!, b!),
-		)
-		if (res.success) {
-			await refreshMatch(matchId)
-			void triggerAgent(matchId)
-		}
 	}
 
 	async function handleClaimTimeout() {
@@ -1290,8 +1312,9 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 							<div className="card" style={{ fontSize: 12 }}>
 								Match #{matchId.toString()} ·{" "}
 								{state ? phaseLabel(state) : "loading…"} · choose your fleet.
-								Only the SHA-256 Merkle root goes on-chain; cells and salts stay
-								on this device until reveal.
+								Only the Poseidon Merkle root and a Groth16 fleet proof go
+								on-chain; cells, salts and placement hints never leave this
+								device.
 							</div>
 							<Setup
 								ships={ships}
@@ -1483,11 +1506,11 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 								) : null}
 								<p className="on" style={{ margin: 0 }}>
 									Nova is a real Stellar testnet player with her own keypair: she
-									creates the match, escrows the same {asset} stake, commits a
-									SHA-256 Merkle root, answers every shot with an on-chain
-									opening, fires with a probability-map strategy, reveals, and
-									collects the pot in her own wallet. Uses the stake asset,
-									amount and timeout above.
+									creates the match, escrows the same {asset} stake, proves her
+									legal fleet with Groth16 and commits a Poseidon Merkle root,
+									answers every shot with an on-chain leaf opening, fires with a
+									probability-map strategy, and collects the pot in her own
+									wallet. Uses the stake asset, amount and timeout above.
 								</p>
 							</div>
 							{resumeId !== null ? (
@@ -1557,7 +1580,6 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 								setStage("setup")
 							}}
 							onFire={(i) => void handleFire(i)}
-							onReveal={() => void handleReveal()}
 							onClaimTimeout={() => void handleClaimTimeout()}
 							onCancel={() => void handleCancel()}
 							onRetryRespond={retryRespond}
@@ -1676,7 +1698,6 @@ function ChainMatchView({
 	onCommit,
 	onDeployFleet,
 	onFire,
-	onReveal,
 	onClaimTimeout,
 	onCancel,
 	onRetryRespond,
@@ -1699,7 +1720,6 @@ function ChainMatchView({
 	onCommit: () => void
 	onDeployFleet: () => void
 	onFire: (index: number) => void
-	onReveal: () => void
 	onClaimTimeout: () => void
 	onCancel: () => void
 	onRetryRespond: () => void
@@ -1742,7 +1762,6 @@ function ChainMatchView({
 
 	const participant = isParticipant(state, me)
 	const myCommit = state.player_a === me ? state.commitment_a : state.commitment_b
-	const myRevealed = state.player_a === me ? state.revealed_a : state.revealed_b
 	const opponent = opponentOf(state, me)
 	const mustAct = mustActPlayer(state)
 	const canClaim =
@@ -1756,7 +1775,7 @@ function ChainMatchView({
 	)
 
 	const myShotsOnEnemy =
-		state.phase.tag === "Playing" || state.phase.tag === "Reveal" || state.phase.tag === "Finished"
+		state.phase.tag === "Playing" || state.phase.tag === "Finished"
 			? shotsByAttacker(state, me)
 			: Array<number>(36).fill(0)
 	const enemyShotsOnMe = opponent
@@ -1791,9 +1810,9 @@ function ChainMatchView({
 				: "Match is open. Join to escrow your stake and deploy."
 	} else if (state.phase.tag === "Committing") {
 		statusLine = myCommit
-			? "Your commitment is on Stellar. Waiting for opponent's commitment."
+			? "Your fleet proof is verified on-chain. Waiting for opponent's proof."
 			: board
-				? "Commit your board root on Stellar."
+				? "Prove your legal fleet and commit its root on Stellar."
 				: "Deploy your fleet to build the commitment root."
 	} else if (state.phase.tag === "Playing") {
 		if (state.has_pending) {
@@ -1806,10 +1825,6 @@ function ChainMatchView({
 		} else {
 			statusLine = "Waiting for opponent to fire."
 		}
-	} else if (state.phase.tag === "Reveal") {
-		statusLine = myRevealed
-			? "Your reveal is accepted on Stellar. Waiting for opponent's reveal."
-			: "Reveal your fleet and salts to settle the pot."
 	} else if (state.phase.tag === "Finished") {
 		statusLine = "Match settled on Stellar."
 	} else if (state.phase.tag === "Cancelled") {
@@ -1962,12 +1977,14 @@ function ChainMatchView({
 			{state.phase.tag === "Committing" && participant && !myCommit ? (
 				<div className="card" style={{ display: "grid", gap: 8 }}>
 					<p style={{ margin: 0, fontSize: 12 }}>
-						Commit the SHA-256 Merkle root of your fleet. Cells and salts stay
-						off-chain on this device until the reveal phase.
+						Prove your legal 3/2/2 fleet with Groth16 and commit its Poseidon
+						Merkle root on Stellar. The proof binds the root to this match and
+						your address; cells, salts and placement hints stay on this device
+						and are never revealed.
 					</p>
 					{board ? (
 						<button className="btn" disabled={busy} onClick={onCommit}>
-							Commit board root on Stellar
+							Prove fleet &amp; commit root on Stellar
 						</button>
 					) : (
 						<button className="btn" disabled={busy} onClick={onDeployFleet}>
@@ -1977,7 +1994,7 @@ function ChainMatchView({
 				</div>
 			) : null}
 
-			{state.phase.tag === "Playing" || state.phase.tag === "Reveal" || state.phase.tag === "Finished" ? (
+			{state.phase.tag === "Playing" || state.phase.tag === "Finished" ? (
 				<>
 					<div className="fleets">
 						<Fleet
@@ -2052,18 +2069,6 @@ function ChainMatchView({
 				</div>
 			) : null}
 
-			{state.phase.tag === "Reveal" && participant && !myRevealed ? (
-				<div className="card" style={{ display: "grid", gap: 8 }}>
-					<p style={{ margin: 0, fontSize: 12 }}>
-						Reveal all 36 cells and 64 salts. The contract verifies the root and
-						every shot response; an invalid reveal forfeits the pot.
-					</p>
-					<button className="btn" disabled={busy} onClick={onReveal}>
-						Reveal fleet &amp; settle
-					</button>
-				</div>
-			) : null}
-
 			{canClaim ? (
 				<div className="card" style={{ display: "grid", gap: 8 }}>
 					<p style={{ margin: 0, fontSize: 12 }}>
@@ -2095,9 +2100,7 @@ function ChainMatchView({
 						{formatUnits(pot, assetSymbol)} {assetSymbol} paid on Stellar.
 					</div>
 					<div className="pill" style={{ justifySelf: "center" }}>
-						{state.revealed_a && state.revealed_b
-							? "✓ BOTH REVEALS VERIFIED ON STELLAR"
-							: "SETTLED ON STELLAR · TIMEOUT/FORFEIT"}
+						✓ FLEET PROOFS VERIFIED ON-CHAIN · BOARD NEVER REVEALED
 					</div>
 					<button className="btn" onClick={onNewMatch}>
 						New match

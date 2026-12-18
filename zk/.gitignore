@@ -1,0 +1,5 @@
+# Large/intermediate circuit build outputs. Canonical prover artifacts are
+# committed under app/public/zk/ and the verification key under zk/build/.
+build/*
+!build/vk.json
+!build/fixtures.json

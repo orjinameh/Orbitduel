@@ -52,7 +52,7 @@ const LINES = {
 	nmiss: ["Missed. Recalibrating.", "Close. Very close."],
 	nsunk: ["Sunk. Gravity wins."],
 	playerWins: ["You sank my fleet. Fair fight.", "Commitments don’t lie. Rematch?"],
-	novaWins: ["The commitments check out. I win.", "Both reveals verified. That’s the game."],
+	novaWins: ["The commitments check out. I win.", "Both commitments verified. That’s the game."],
 }
 const say = (k: keyof typeof LINES): string =>
 	LINES[k][rnd(LINES[k].length)] ?? "Fair fight."
@@ -180,7 +180,7 @@ export function Battle({
 
 	async function finish(won: boolean) {
 		if (!mountedRef.current) return
-		setProof({ kind: "verifying", text: "revealing fleets & checking every response" })
+		setProof({ kind: "verifying", text: "verifying commitments & every response" })
 		await sleep(500)
 		const mb = mineBoardRef.current
 		const bb = botBoardRef.current
@@ -198,13 +198,13 @@ export function Battle({
 		const verified = checkBot.ok && checkMine.ok
 		if (!verified) {
 			setError(
-				`Reveal check failed: ${checkBot.reason ?? checkMine.reason ?? "unknown"}`,
+				`Commitment check failed: ${checkBot.reason ?? checkMine.reason ?? "unknown"}`,
 			)
 		}
 		if (!mountedRef.current) return
 		setProof({
 			kind: "verified",
-			text: verified ? "both reveals verified" : "reveal check failed",
+			text: verified ? "both commitments verified" : "commitment check failed",
 			hash: shortHex(mb.root),
 		})
 		await sleep(800)

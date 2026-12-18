@@ -18,9 +18,11 @@ type Screen = "home" | "setup" | "battle" | "result" | "chain" | "judgeTestnet"
 type Mode = "nova" | "practice" | "judge"
 
 const GAME_CONTRACT =
-	"CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2"
-const MATCH2_REVEAL_TX =
-	"64a217280b53786a85be0c3faa3259611fced44c87f7e35e370c1486819083d3"
+	"CDU3SFOPX32DSH67T5OHAG7BXPV4KOPTOMPKWKEB4INKY747ZU3SCWCS"
+const MATCH0_COMMIT_TX =
+	"13e88660d4853f74855b5c3c4d569015db018c524b79feb3a690b2255222fb5b"
+const MATCH0_FINAL_TX =
+	"f262a1890bca2a44dbf2424865f6a6275a1b988fd156e90977adc01aedbf0866"
 
 export default function OrbitDuel() {
 	const [screen, setScreen] = useState<Screen>("home")
@@ -117,8 +119,10 @@ export default function OrbitDuel() {
 							</h1>
 							<p>
 								Naval battle where every shot is provably fair. Boards are
-								committed with a SHA-256 Merkle root, each shot opens one
-								committed leaf, and both fleets are revealed at the end.
+								committed with a Poseidon Merkle root and each shot opens one
+								committed leaf. On Stellar testnet a Groth16 proof enforces
+								that every hidden fleet is legal, and boards are never
+								revealed.
 							</p>
 						</div>
 						<IsoBoard id="h" ships={demo.ships} shots={demo.shots} />
@@ -133,7 +137,7 @@ export default function OrbitDuel() {
 									<span className="pill">
 										PRACTICE <b>FREE</b>
 									</span>
-									<span className="pill">SHA-256 COMMIT</span>
+									<span className="pill">POSEIDON COMMIT</span>
 									<span className="pill">MERKLE OPENINGS</span>
 								</div>
 							</div>
@@ -175,14 +179,23 @@ export default function OrbitDuel() {
 								>
 									{GAME_CONTRACT.slice(0, 6)}…{GAME_CONTRACT.slice(-4)}
 								</a>
-								. Match #2 settled on testnet: 1 XLM each, 32 transactions,
-								both board reveals verified.{" "}
+								. Match #0 settled on testnet: 1 XLM each, both Groth16
+								fleet-legality proofs accepted at commit, 13 moves, boards
+								never revealed.{" "}
 								<a
-									href={`https://stellar.expert/explorer/testnet/tx/${MATCH2_REVEAL_TX}`}
+									href={`https://stellar.expert/explorer/testnet/tx/${MATCH0_COMMIT_TX}`}
 									target="_blank"
 									rel="noreferrer"
 								>
-									view reveal tx
+									view commit proof tx
+								</a>{" "}
+								·{" "}
+								<a
+									href={`https://stellar.expert/explorer/testnet/tx/${MATCH0_FINAL_TX}`}
+									target="_blank"
+									rel="noreferrer"
+								>
+									view final shot
 								</a>
 								.
 							</p>
@@ -190,7 +203,7 @@ export default function OrbitDuel() {
 								Play a full staked match on testnet above: passkey smart
 								account with an expiring session key (zero prompts per shot) or
 								a clearly-labelled browser keypair fallback. Local Nova matches
-								run the same commitment/open logic in your browser.
+								run Poseidon commitments and local openings in your browser.
 							</p>
 						</div>
 					</>
@@ -242,14 +255,14 @@ export default function OrbitDuel() {
 						</div>
 						<div>
 							{result.won
-								? "Enemy fleet on the seabed. Both boards were revealed and every shot response matched the commitments."
-								: "Nova’s fleet won. Both boards were revealed and every shot response matched the commitments."}
+								? "Enemy fleet on the seabed. Both boards verified against their Poseidon commitments and every shot response matched."
+								: "Nova’s fleet won. Both boards verified against their Poseidon commitments and every shot response matched."}
 						</div>
 						<div className="pill" style={{ justifySelf: "center" }}>
 							LOCAL PRACTICE · NO STAKE · NO WALLET
 						</div>
 						<div className="pill" style={{ justifySelf: "center" }}>
-							{result.verified ? "✓ REVEALS VERIFIED" : "REVEAL CHECK FAILED"}{" "}
+							{result.verified ? "✓ COMMITMENTS VERIFIED" : "COMMITMENT CHECK FAILED"}{" "}
 							· you <b>0x{result.roots.mine.slice(0, 8)}</b> · Nova{" "}
 							<b>0x{result.roots.bot.slice(0, 8)}</b>
 						</div>
@@ -272,7 +285,7 @@ export default function OrbitDuel() {
 				)}
 
 				<div className="foot">
-					Local practice · real SHA-256 Merkle commitments verified in your
+					Local practice · real Poseidon Merkle commitments verified in your
 					browser · on-chain game contract live on Stellar testnet
 				</div>
 			</div>

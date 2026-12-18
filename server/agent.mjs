@@ -2,11 +2,12 @@
 //
 // The agent is a real Stellar testnet player with its own keypair (AGENT_SECRET,
 // server-only env). It creates or joins a game-contract match, escrows the same
-// stake, commits a SHA-256 Merkle board root, answers shots with real Merkle
-// openings, fires using a probability-map strategy, reveals at game end, and
-// receives winnings in its own wallet. Boards/salts are derived deterministically
-// from a server secret + match id, so the agent is stateless across Vercel
-// serverless invocations (no board secret ever reaches the browser).
+// stake, proves its legal 3/2/2 fleet with Groth16 and commits the Poseidon
+// Merkle root, answers shots with real Poseidon leaf openings, fires using a
+// probability-map strategy, and receives winnings in its own wallet. Boards and
+// salts are derived deterministically from a server secret + match id, so the
+// agent is stateless across Vercel serverless invocations (no board secret ever
+// reaches the browser, and the board is never revealed).
 //
 // Env:
 //   AGENT_SECRET         testnet secret key (S...) for Commander Nova (required)
@@ -29,12 +30,11 @@ import {
 } from "@stellar/stellar-sdk";
 import { KeypairSigner } from "@stellar/stellar-sdk/contract";
 import {
-	boardBytes,
 	buildBoard,
 	GRID,
 	merklePath,
-	saltsBytes,
 } from "../scripts/lib/board.mjs";
+import { proveFleet } from "../scripts/lib/prover.mjs";
 import { Client as GameClient } from "./gameClient.mjs";
 import { corsHeaders, json, originAllowed, readBody } from "./relayer.mjs";
 import {
@@ -48,7 +48,7 @@ import {
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const GAME_CONTRACT_ID =
-	"CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2";
+	"CDU3SFOPX32DSH67T5OHAG7BXPV4KOPTOMPKWKEB4INKY747ZU3SCWCS";
 const USDC_SAC =
 	"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 const XLM_SAC =
@@ -90,10 +90,6 @@ export const PERSONAS = {
 				"Your shot splashed. My fleet is intact.",
 				"Close, but the sea swallowed that one.",
 			],
-			reveal: [
-				"Revealing my fleet and salts now. Everything should verify.",
-				"My board is committed and honest — let's settle up.",
-			],
 			win: [
 				"Good game. Your fleet was committed fairly.",
 				"A well-fought match. The pot is appreciated.",
@@ -134,10 +130,6 @@ export const PERSONAS = {
 				"Splash on my waters. The sea thanks you.",
 				"Is that your best shot?",
 			],
-			reveal: [
-				"Reveal time. Let's see who actually played better.",
-				"Here's my board. No tricks, just a better aim.",
-			],
 			win: [
 				"Easy pot. Thanks for the USDC.",
 				"Good game — I'd say rematch, but I like winning.",
@@ -177,10 +169,6 @@ export const PERSONAS = {
 				"Ha! You fell for the oldest trick in the ocean.",
 				"Splash! The suspense is unbearable.",
 				"Missed me — the bluff is working.",
-			],
-			reveal: [
-				"Behold my fleet! The reveal is the real bluff... or not.",
-				"Time for the grand finale. Let's settle this.",
 			],
 			win: [
 				"The pot is mine! All according to the script!",
@@ -691,11 +679,6 @@ export function mustActPlayer(state) {
 		}
 		return state.turn;
 	}
-	if (tag === "Reveal") {
-		if (!state.revealed_a) return state.player_a;
-		if (state.player_b && !state.revealed_b) return state.player_b;
-		return null;
-	}
 	return null;
 }
 
@@ -919,7 +902,7 @@ async function actOnMatchInner(body) {
 		if (tag === "Finished" || tag === "Cancelled") {
 			noteResult(state, actor);
 			const event =
-				state.winner === actor ? "win" : state.winner ? "loss" : "reveal";
+				state.winner === actor ? "win" : state.winner ? "loss" : "challenge";
 			const line = taunt(persona, event, seed, matchKey);
 			return {
 				success: true,
@@ -993,10 +976,16 @@ async function actOnMatchInner(body) {
 			const committed = isA ? state.commitment_a : state.commitment_b;
 			if (!committed) {
 				const board = deriveBoard(matchId);
+				const fleet = await proveFleet({
+					board,
+					matchId,
+					address: actor,
+				});
 				const tx = await client.commit_board({
 					player: actor,
 					match_id: matchId,
-					commitment: Buffer.from(board.root),
+					root: Buffer.from(board.root),
+					proof: Buffer.from(fleet.proof),
 				});
 				const res = await submitTx(tx);
 				if (!res.success) {
@@ -1008,7 +997,7 @@ async function actOnMatchInner(body) {
 				actions.push({
 					type: "commit",
 					hash: res.hash,
-					label: `Nova committed board root (match #${matchId})`,
+					label: `Nova proved fleet (verified on-chain) & committed Poseidon root (match #${matchId})`,
 					taunt: taunt(persona, "challenge", seed, matchKey),
 				});
 				continue;
@@ -1091,67 +1080,6 @@ async function actOnMatchInner(body) {
 			break;
 		}
 
-		if (tag === "Reveal") {
-			const revealed = isA ? state.revealed_a : state.revealed_b;
-			const opponentRevealed = isA ? state.revealed_b : state.revealed_a;
-			if (!revealed) {
-				// Let the human reveal first when both reveals are still pending,
-				// otherwise both txs simulate against the same state and one fails
-				// with a footprint conflict. Fall back to revealing after 15s.
-				const phaseStart =
-					Number(state.deadline ?? 0) - Number(state.timeout ?? 0);
-				const now = Math.floor(Date.now() / 1000);
-				if (!opponentRevealed && now < phaseStart + 15) {
-					break;
-				}
-				const board = deriveBoard(matchId);
-				const commitment = isA ? state.commitment_a : state.commitment_b;
-				const onChainRoot = commitment
-					? Buffer.from(
-							commitment instanceof Uint8Array
-								? commitment
-								: commitment.toArray?.() ?? commitment,
-						)
-					: null;
-				if (onChainRoot && !onChainRoot.equals(Buffer.from(board.root))) {
-					const err = new Error(
-						"Derived agent board does not match the on-chain commitment; refusing to submit a forfeiting reveal.",
-					);
-					err.status = 500;
-					err.code = "AGENT_BOARD_MISMATCH";
-					throw err;
-				}
-				const tx = await client.reveal({
-					player: actor,
-					match_id: matchId,
-					board: boardBytes(board),
-					salts: saltsBytes(board),
-				});
-				if (tx.result === false) {
-					const err = new Error(
-						"Contract simulation rejected the agent reveal; refusing to submit a forfeiting reveal.",
-					);
-					err.status = 500;
-					err.code = "AGENT_REVEAL_INVALID";
-					throw err;
-				}
-				const res = await submitTx(tx);
-				if (!res.success) {
-					const err = new Error(`Agent reveal failed: ${res.error}`);
-					err.status = 502;
-					err.code = "AGENT_REVEAL_FAILED";
-					throw err;
-				}
-				actions.push({
-					type: "reveal",
-					hash: res.hash,
-					label: "Nova revealed fleet & salts",
-					taunt: taunt(persona, "reveal", seed, matchKey),
-				});
-				continue;
-			}
-			break;
-		}
 	}
 
 	const finalTx = await client.get_match({ match_id: matchId });

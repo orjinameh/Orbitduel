@@ -3,11 +3,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import {
-  buildBoard, merklePath, boardBytes, saltsBytes,
+  buildBoard, merklePath,
   legalBoardA, legalBoardB, GRID,
 } from "./lib/board.mjs";
+import { proveFleet } from "./lib/prover.mjs";
 
-const GAME = process.env.GAME_CONTRACT_ID || "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2";
+const GAME = process.env.GAME_CONTRACT_ID || "CDU3SFOPX32DSH67T5OHAG7BXPV4KOPTOMPKWKEB4INKY747ZU3SCWCS";
 const ASSET = process.env.ASSET_CONTRACT_ID || "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"; // native XLM SAC
 const STAKE = process.env.STAKE || "10000000"; // 1 XLM
 const TIMEOUT = process.argv[2] || "3600";
@@ -88,8 +89,20 @@ for (let i = 0; i < 50; i++) {
 }
 console.log("matchId:", matchId);
 txs.join_match = invoke(SOURCE_B, "join_match", ["--player", a2, "--match_id", String(matchId)]);
-txs.commit_a = invoke(SOURCE_A, "commit_board", ["--player", a1, "--match_id", String(matchId), "--commitment", rootA]);
-txs.commit_b = invoke(SOURCE_B, "commit_board", ["--player", a2, "--match_id", String(matchId), "--commitment", rootB]);
+console.log("proving fleet A…");
+const proofA = await proveFleet({ board: boardA, matchId: BigInt(matchId), address: a1 });
+console.log("proving fleet B…");
+const proofB = await proveFleet({ board: boardB, matchId: BigInt(matchId), address: a2 });
+console.log("proofA:", proofA.proof.toString("hex").slice(0, 32) + "…");
+console.log("proofB:", proofB.proof.toString("hex").slice(0, 32) + "…");
+txs.commit_a = invoke(SOURCE_A, "commit_board", [
+  "--player", a1, "--match_id", String(matchId),
+  "--root", rootA, "--proof", proofA.proof.toString("hex"),
+]);
+txs.commit_b = invoke(SOURCE_B, "commit_board", [
+  "--player", a2, "--match_id", String(matchId),
+  "--root", rootB, "--proof", proofB.proof.toString("hex"),
+]);
 
 function openAndRespond(source, defenderAddr, board, x, y) {
   const idx = y * GRID + x;
@@ -115,17 +128,6 @@ for (let k = 0; k < 7; k++) {
   }
 }
 
-txs.reveal_a = invoke(SOURCE_A, "reveal", [
-  "--player", a1, "--match_id", String(matchId),
-  "--board", boardBytes(boardA).toString("hex"),
-  "--salts", saltsBytes(boardA).toString("hex"),
-]);
-txs.reveal_b = invoke(SOURCE_B, "reveal", [
-  "--player", a2, "--match_id", String(matchId),
-  "--board", boardBytes(boardB).toString("hex"),
-  "--salts", saltsBytes(boardB).toString("hex"),
-]);
-
 const finalState = stellar([
   "contract", "invoke", "--id", GAME, "--source-account", SOURCE_A,
   "--network", "testnet", "--send=no", "--", "get_match", "--match_id", String(matchId),
@@ -143,3 +145,5 @@ const record = {
 };
 writeFileSync(`deployments/testnet-match-${matchId}.json`, JSON.stringify(record, null, 2));
 console.log("saved deployments/testnet-match-" + matchId + ".json");
+// snarkjs/ffjavascript leaves worker handles open in Node; exit explicitly.
+process.exit(0);

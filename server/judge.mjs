@@ -4,9 +4,10 @@
 // /api/judge/step until the match is Finished. The managed demo account's
 // secret key lives only in the server env (JUDGE_SECRET, testnet-only) and
 // never reaches the browser. It joins Commander Nova's match, escrows the same
-// USDC stake, commits its board, fires with a probability-map strategy,
-// responds with real Merkle openings, reveals at game end and receives the pot
-// if it wins. Every action is a real Stellar testnet transaction.
+// USDC stake, proves its legal fleet with Groth16 and commits the Poseidon
+// Merkle root, fires with a probability-map strategy, responds with real
+// Poseidon leaf openings, and receives the pot if it wins. Every action is a
+// real Stellar testnet transaction.
 //
 // The match is polling-driven (one small step per HTTP request) so it works
 // on serverless hosts as well as the Vite dev server. Boards/salts are derived
@@ -20,11 +21,10 @@
 import { Keypair } from "@stellar/stellar-sdk";
 import { KeypairSigner } from "@stellar/stellar-sdk/contract";
 import {
-	boardBytes,
 	GRID,
 	merklePath,
-	saltsBytes,
 } from "../scripts/lib/board.mjs";
+import { proveFleet } from "../scripts/lib/prover.mjs";
 import { Client as GameClient } from "./gameClient.mjs";
 import {
 	actOnMatch,
@@ -44,7 +44,7 @@ import { corsHeaders, json, originAllowed, readBody } from "./relayer.mjs";
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const GAME_CONTRACT_ID =
-	"CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2";
+	"CDU3SFOPX32DSH67T5OHAG7BXPV4KOPTOMPKWKEB4INKY747ZU3SCWCS";
 const USDC_SAC =
 	"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 const XLM_SAC =
@@ -120,10 +120,6 @@ function summarizeJudgeState(state, judgeAddress) {
 		opponent: opponent ?? null,
 		playerA: state.player_a,
 		playerB: state.player_b ?? null,
-		revealedA: state.revealed_a,
-		revealedB: state.revealed_b,
-		judgeRevealed: isA ? state.revealed_a : state.revealed_b,
-		opponentRevealed: isA ? state.revealed_b : state.revealed_a,
 		judgeHits: isA
 			? Number(state.hits_on_b ?? 0)
 			: Number(state.hits_on_a ?? 0),
@@ -135,16 +131,6 @@ function summarizeJudgeState(state, judgeAddress) {
 		stakeDisplay: formatUnits(state.stake),
 		asset: state.asset,
 	};
-}
-
-function rootMatches(commitment, root) {
-	if (!commitment) return false;
-	const bytes = Buffer.from(
-		commitment instanceof Uint8Array
-			? commitment
-			: commitment.toArray?.() ?? commitment,
-	);
-	return bytes.equals(Buffer.from(root));
 }
 
 // Judge transactions share one managed account. Serialize all judge work
@@ -461,10 +447,16 @@ async function stepJudgeMatchInner(body) {
 			: state.commitment_b;
 		if (!judgeCommitted) {
 			const board = deriveJudgeBoard(config, matchId);
+			const fleet = await proveFleet({
+				board,
+				matchId,
+				address: actor,
+			});
 			const tx = await client.commit_board({
 				player: actor,
 				match_id: matchId,
-				commitment: Buffer.from(board.root),
+				root: Buffer.from(board.root),
+				proof: Buffer.from(fleet.proof),
 			});
 			const res = await submitTx(tx);
 			if (!res.success) {
@@ -478,7 +470,7 @@ async function stepJudgeMatchInner(body) {
 			pushAction(
 				"commit",
 				res.hash,
-				`${config.name} committed board root (match #${matchId})`,
+				`${config.name} proved fleet (verified on-chain) & committed Poseidon root (match #${matchId})`,
 			);
 			judgeActed = true;
 		}
@@ -540,58 +532,10 @@ async function stepJudgeMatchInner(body) {
 			);
 			judgeActed = true;
 		}
-	} else if (state.phase.tag === "Reveal") {
-		const judgeIsA = state.player_a === actor;
-		const judgeRevealed = judgeIsA
-			? state.revealed_a
-			: state.revealed_b;
-		if (!judgeRevealed) {
-			const board = deriveJudgeBoard(config, matchId);
-			const commitment = judgeIsA
-				? state.commitment_a
-				: state.commitment_b;
-			if (!rootMatches(commitment, board.root)) {
-				const err = new Error(
-					"Derived judge board does not match the on-chain commitment; refusing to submit a forfeiting reveal.",
-				);
-				err.status = 500;
-				err.code = "JUDGE_BOARD_MISMATCH";
-				throw err;
-			}
-			const tx = await client.reveal({
-				player: actor,
-				match_id: matchId,
-				board: boardBytes(board),
-				salts: saltsBytes(board),
-			});
-			if (tx.result === false) {
-				const err = new Error(
-					"Contract simulation rejected the judge reveal; refusing to submit a forfeiting reveal.",
-				);
-				err.status = 500;
-				err.code = "JUDGE_REVEAL_INVALID";
-				throw err;
-			}
-			const res = await submitTx(tx);
-			if (!res.success) {
-				const err = new Error(
-					`Managed demo account reveal failed: ${res.error ?? "unknown error"}`,
-				);
-				err.status = 502;
-				err.code = "JUDGE_REVEAL_FAILED";
-				throw err;
-			}
-			pushAction(
-				"reveal",
-				res.hash,
-				`${config.name} revealed fleet & salts`,
-			);
-			judgeActed = true;
-		}
 	}
 
 	// Let Commander Nova take its pending actions (commit / respond / fire /
-	// reveal / timeout claim). The agent serializes its own account sequence.
+	// timeout claim). The agent serializes its own account sequence.
 	let agentOut = null;
 	let agentError = null;
 	if (state.phase.tag !== "Finished" && state.phase.tag !== "Cancelled") {

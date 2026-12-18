@@ -148,7 +148,7 @@ export function Setup({
 			</h2>
 			<p style={{ margin: 0, color: "#e2f6ee", textShadow: "0 1px 4px #000" }}>
 				Drag each ship onto the water. Tap a ship to rotate it. Your layout
-				stays on your device; only a SHA-256 Merkle commitment root is shared.
+				stays on your device; only a Poseidon Merkle commitment root is shared.
 			</p>
 			<IsoBoard
 				id="p"

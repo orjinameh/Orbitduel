@@ -1,8 +1,15 @@
 // Orbit Duel board commitments — browser implementation.
-// MUST match contracts/game/src/lib.rs and scripts/lib/board.mjs:
-//   leaf_i = sha256(byte(cell_bit) || salt_i[32])
-//   node   = sha256(left[32] || right[32])
-// 36 board cells + 28 zero-padding leaves = 64 leaves, depth 6.
+// MUST match contracts/game/src/lib.rs, zk/circuit/fleet.circom and
+// scripts/lib/board.mjs:
+//   leaf_i = Poseidon(cell_bit, salt_i) for i < 36; leaves 36..63 = 0
+//   node   = Poseidon(left[32] || right[32]) (field elements, big-endian)
+// 36 board cells + 28 constant-zero padding leaves = 64 leaves, depth 6.
+import {
+	bigIntToBytes32,
+	bytesToBigInt,
+	canonicalFieldBytes,
+	poseidon2,
+} from "./poseidon"
 
 export const N = 6
 export const CELLS = 36
@@ -92,7 +99,7 @@ export function shipsToCells(ships: Ship[]): number[] {
 	return cells
 }
 
-// ---------- SHA-256 / Merkle ----------
+// ---------- Poseidon / Merkle ----------
 
 export async function sha256(...parts: Uint8Array[]): Promise<Uint8Array> {
 	let total = 0
@@ -108,8 +115,10 @@ export async function sha256(...parts: Uint8Array[]): Promise<Uint8Array> {
 }
 
 export function randomSalt(): Uint8Array {
+	// 248-bit field element: 31 random bytes + zero last byte (< BN254 Fr).
 	const salt = new Uint8Array(32)
-	crypto.getRandomValues(salt)
+	crypto.getRandomValues(salt.subarray(0, 31))
+	salt[31] = 0
 	return salt
 }
 
@@ -130,11 +139,8 @@ export function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 	return diff === 0
 }
 
-async function leafHash(bit: number, salt: Uint8Array): Promise<Uint8Array> {
-	const data = new Uint8Array(33)
-	data[0] = bit & 1
-	data.set(salt, 1)
-	return sha256(data)
+function leafHash(bit: number, salt: Uint8Array): Uint8Array {
+	return bigIntToBytes32(poseidon2(BigInt(bit & 1), bytesToBigInt(salt)))
 }
 
 export async function buildBoard(
@@ -142,19 +148,25 @@ export async function buildBoard(
 	salts?: Uint8Array[],
 ): Promise<CommittedBoard> {
 	if (cells.length !== CELLS) throw new Error("board must have 36 cells")
-	const useSalts = salts ?? Array.from({ length: LEAVES }, () => randomSalt())
-	if (useSalts.length !== LEAVES) throw new Error("expected 64 salts")
+	const rawSalts = salts ?? Array.from({ length: LEAVES }, () => randomSalt())
+	if (rawSalts.length !== LEAVES) throw new Error("expected 64 salts")
+	const useSalts = rawSalts.map(canonicalFieldBytes)
 	const level0: Uint8Array[] = []
 	for (let i = 0; i < LEAVES; i++) {
-		const bit = i < CELLS ? (cells[i] ?? 0) : 0
-		level0.push(await leafHash(bit, useSalts[i] as Uint8Array))
+		if (i < CELLS) {
+			level0.push(leafHash(cells[i] ?? 0, useSalts[i] as Uint8Array))
+		} else {
+			level0.push(new Uint8Array(32))
+		}
 	}
 	const levels: Uint8Array[][] = [level0]
 	let level = level0
 	while (level.length > 1) {
 		const next: Uint8Array[] = []
 		for (let i = 0; i < level.length; i += 2) {
-			next.push(await sha256(level[i] as Uint8Array, level[i + 1] as Uint8Array))
+			const left = bytesToBigInt(level[i] as Uint8Array)
+			const right = bytesToBigInt(level[i + 1] as Uint8Array)
+			next.push(bigIntToBytes32(poseidon2(left, right)))
 		}
 		levels.push(next)
 		level = next
@@ -196,17 +208,16 @@ export async function verifyOpening(
 	}
 	if (opening.result !== 0 && opening.result !== 1) return false
 	if (opening.index < 0 || opening.index >= CELLS) return false
-	let node = await leafHash(opening.result, opening.salt)
+	let node = bytesToBigInt(leafHash(opening.result, opening.salt))
 	let idx = opening.index
 	for (let level = 0; level < DEPTH; level++) {
-		const sib = opening.path.slice(level * 32, (level + 1) * 32)
-		node =
-			(idx & 1) === 0
-				? await sha256(node, sib)
-				: await sha256(sib, node)
+		const sib = bytesToBigInt(
+			opening.path.slice(level * 32, (level + 1) * 32),
+		)
+		node = (idx & 1) === 0 ? poseidon2(node, sib) : poseidon2(sib, node)
 		idx >>= 1
 	}
-	return bytesEqual(node, root)
+	return bytesEqual(bigIntToBytes32(node), root)
 }
 
 /** Verify a full reveal: commitment root, fleet legality, and all moves. */
@@ -231,6 +242,84 @@ export async function verifyReveal(
 		}
 	}
 	return { ok: true }
+}
+
+export interface PlacementHints {
+	shipX: number[]
+	shipY: number[]
+	shipDir: number[]
+}
+
+/** Circuit placement hints in the fixed [length 3, 2, 2] order. */
+export function placementHintsFromShips(ships: Ship[]): PlacementHints | null {
+	if (!Array.isArray(ships) || ships.length !== 3) return null
+	const ordered = [...ships].sort((a, b) => b.len - a.len)
+	if (ordered.map((s) => s.len).join(",") !== "3,2,2") return null
+	if (ordered.some((s) => s.x < 0 || s.y < 0)) return null
+	return {
+		shipX: ordered.map((s) => s.x),
+		shipY: ordered.map((s) => s.y),
+		shipDir: ordered.map((s) => (s.v ? 1 : 0)),
+	}
+}
+
+/** Recover one valid placement-hint witness from a legal board's cells. */
+export function findPlacementHints(cells: number[]): PlacementHints | null {
+	if (!isLegalFleet(cells)) return null
+	const tryPlace = (
+		len: number,
+	): { x: number; y: number; v: number; cells: number[] }[] => {
+		const out: { x: number; y: number; v: number; cells: number[] }[] = []
+		for (let y = 0; y < N; y++) {
+			for (let x = 0; x < N; x++) {
+				for (const v of [0, 1]) {
+					const cs: number[] = []
+					let ok = true
+					for (let k = 0; k < len; k++) {
+						const cx = v ? x : x + k
+						const cy = v ? y + k : y
+						if (cx >= N || cy >= N || cells[cy * N + cx] !== 1) {
+							ok = false
+							break
+						}
+						cs.push(cy * N + cx)
+					}
+					if (ok) out.push({ x, y, v, cells: cs })
+				}
+			}
+		}
+		return out
+	}
+	for (const p3 of tryPlace(3)) {
+		const rem1 = [...cells]
+		for (const c of p3.cells) rem1[c] = 0
+		const p2s = tryPlace(2)
+		for (let i = 0; i < p2s.length; i++) {
+			const a = p2s[i] as { x: number; y: number; v: number; cells: number[] }
+			if (a.cells.some((c) => rem1[c] !== 1)) continue
+			const rem2 = [...rem1]
+			for (const c of a.cells) rem2[c] = 0
+			for (let j = i + 1; j < p2s.length; j++) {
+				const b = p2s[j] as {
+					x: number
+					y: number
+					v: number
+					cells: number[]
+				}
+				if (b.cells.some((c) => rem2[c] !== 1)) continue
+				const rem3 = [...rem2]
+				for (const c of b.cells) rem3[c] = 0
+				if (rem3.every((v) => v === 0)) {
+					return {
+						shipX: [p3.x, a.x, b.x],
+						shipY: [p3.y, a.y, b.y],
+						shipDir: [p3.v, a.v, b.v],
+					}
+				}
+			}
+		}
+	}
+	return null
 }
 
 export function isLegalFleet(cells: number[]): boolean {

@@ -6,7 +6,8 @@
   "outputDirectory": "app/dist",
   "functions": {
     "api/**/*.ts": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "app/public/zk/**"
     }
   },
   "rewrites": [

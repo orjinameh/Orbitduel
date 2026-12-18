@@ -1,28 +1,52 @@
 #![no_std]
-//! Orbit Duel game contract (Tier 1, commitment + opening, NOT zero-knowledge).
+//! Orbit Duel game contract (Groth16 fleet-legality commitments).
 //!
-//! Hidden board = Merkle commitment over 64 leaves (36 board cells + 28 zero
-//! padding leaves). Leaf i = sha256(cell_bit_byte || salt_i[32]).
-//! Internal node = sha256(left[32] || right[32]). All hashing uses Soroban's
-//! built-in sha256.
+//! At commit time each player submits:
+//!   - a Poseidon Merkle root over 64 leaves (36 salted board cells + 28
+//!     constant-zero padding leaves), and
+//!   - a Groth16 proof that the private board is a legal 3/2/2 fleet and that
+//!     the public root binds to this match id and this player's address hash.
 //!
-//! Flow:
-//!   create_match -> join_match -> commit_board (both) -> fire/respond loop
-//!   -> at 7 hits, reveal both boards+salts -> payout.
-//! Illegal reveal or a missing reveal / action before timeout forfeits the pot.
+//! The verifying key is pinned in contract storage by the constructor and is
+//! never accepted as a caller argument. `respond` opens one Poseidon leaf plus
+//! its 6-level Merkle path using Soroban's native Poseidon permutation. The
+//! board is never revealed; the pot settles immediately at 7 hits, or by a
+//! timeout claim when a player fails to commit / fire / respond.
 
 use soroban_sdk::{
-    contract, contractimpl, contracttype, token, vec, Address, Bytes, BytesN, Env, Vec,
+    contract, contractimpl, contracttype, token,
+    crypto::bn254::{Bn254Fr, Bn254G1Affine, Bn254G2Affine},
+    vec, Address, Bytes, BytesN, Env, Vec,
 };
+
+mod poseidon;
+mod poseidon_constants;
+#[cfg(test)]
+mod test_fixtures;
+#[cfg(test)]
+mod tests;
 
 const GRID: u32 = 6;
 const CELLS: u32 = 36;
-const LEAVES: u32 = 64;
 const DEPTH: u32 = 6;
 const SHIP_CELLS: u32 = 7;
 const PATH_BYTES: u32 = DEPTH * 32; // 192
-const SALTS_BYTES: u32 = LEAVES * 32; // 2048
+const PROOF_BYTES: usize = 256; // A(64) || B(128) || C(64)
+const VK_BYTES: usize = 704; // alpha(64) || beta(128) || gamma(128) || delta(128) || 4*IC(64)
+const PUBLIC_SIGNALS: u32 = 3; // [root, matchId, addressHash]
 const DEFAULT_TIMEOUT: u64 = 60;
+
+// BN254 base field modulus p (big-endian).
+const BN254_FP_MODULUS_BE: [u8; 32] = [
+    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
+    0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
+];
+
+// BN254 scalar field modulus r (big-endian).
+const BN254_FR_MODULUS_BE: [u8; 32] = [
+    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
+    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
+];
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -30,7 +54,6 @@ pub enum Phase {
     Open,
     Committing,
     Playing,
-    Reveal,
     Finished,
     Cancelled,
 }
@@ -55,6 +78,16 @@ pub struct Move {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerifyingKey {
+    pub alpha: BytesN<64>,
+    pub beta: BytesN<128>,
+    pub gamma: BytesN<128>,
+    pub delta: BytesN<128>,
+    pub ic: Vec<BytesN<64>>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MatchState {
     pub id: u64,
     pub player_a: Address,
@@ -70,13 +103,10 @@ pub struct MatchState {
     pub pending_y: u32,
     pub commitment_a: Option<BytesN<32>>,
     pub commitment_b: Option<BytesN<32>>,
-    pub revealed_a: bool,
-    pub revealed_b: bool,
     pub hits_on_a: u32,
     pub hits_on_b: u32,
     pub fired_on_a: u64,
     pub fired_on_b: u64,
-    pub pending_winner: Option<Address>,
     pub winner: Option<Address>,
     pub deadline: u64,
     pub moves: Vec<Move>,
@@ -86,6 +116,7 @@ pub struct MatchState {
 enum DataKey {
     NextMatch,
     Match(u64),
+    VerifyingKey,
 }
 
 #[contract]
@@ -93,6 +124,14 @@ pub struct GameContract;
 
 #[contractimpl]
 impl GameContract {
+    /// Deploy-time initialization: pin the Groth16 verifying key in instance
+    /// storage. There is no setter, so callers can never override the key.
+    pub fn __constructor(env: Env, verifying_key: BytesN<VK_BYTES>) {
+        let vk = parse_vk(&env, &verifying_key);
+        validate_vk(&env, &vk);
+        env.storage().instance().set(&DataKey::VerifyingKey, &vk);
+    }
+
     pub fn create_match(
         env: Env,
         creator: Address,
@@ -127,13 +166,10 @@ impl GameContract {
             pending_y: 0,
             commitment_a: None,
             commitment_b: None,
-            revealed_a: false,
-            revealed_b: false,
             hits_on_a: 0,
             hits_on_b: 0,
             fired_on_a: 0,
             fired_on_b: 0,
-            pending_winner: None,
             winner: None,
             deadline: now + timeout,
             moves: vec![&env],
@@ -159,18 +195,47 @@ impl GameContract {
         save(&env, &m);
     }
 
-    pub fn commit_board(env: Env, player: Address, match_id: u64, commitment: BytesN<32>) {
+    /// Commit a Poseidon Merkle root with a Groth16 proof that the hidden
+    /// board is a legal 3/2/2 fleet bound to (root, match_id, player address).
+    /// Panics on invalid proof, malformed/zero points, wrong match/player, or
+    /// a root equal to the opponent's committed root.
+    pub fn commit_board(
+        env: Env,
+        player: Address,
+        match_id: u64,
+        root: BytesN<32>,
+        proof: BytesN<PROOF_BYTES>,
+    ) {
         player.require_auth();
         let mut m = load(&env, match_id);
         assert!(m.phase == Phase::Committing, "not committing phase");
 
-        if player == m.player_a {
-            assert!(m.commitment_a.is_none(), "already committed");
-            m.commitment_a = Some(commitment);
-        } else {
+        let is_a = player == m.player_a;
+        if !is_a {
             assert!(Some(player.clone()) == m.player_b, "not a player");
             assert!(m.commitment_b.is_none(), "already committed");
-            m.commitment_b = Some(commitment);
+            if let Some(other) = &m.commitment_a {
+                assert!(*other != root, "duplicate commitment root");
+            }
+        } else {
+            assert!(m.commitment_a.is_none(), "already committed");
+            if let Some(other) = &m.commitment_b {
+                assert!(*other != root, "duplicate commitment root");
+            }
+        }
+
+        let vk: VerifyingKey = env
+            .storage()
+            .instance()
+            .get(&DataKey::VerifyingKey)
+            .expect("verifying key not initialized");
+        let ok = verify_groth16(&env, &vk, &root, match_id, &player, &proof);
+        assert!(ok, "invalid Groth16 proof");
+
+        if is_a {
+            m.commitment_a = Some(root);
+        } else {
+            m.commitment_b = Some(root);
         }
 
         if m.commitment_a.is_some() && m.commitment_b.is_some() {
@@ -206,7 +271,7 @@ impl GameContract {
         save(&env, &m);
     }
 
-    /// Defender opens the committed leaf for the pending shot.
+    /// Defender opens the committed Poseidon leaf for the pending shot.
     /// PANICS on any mismatch (wrong root, wrong bit, bad path/length, wrong actor).
     pub fn respond(
         env: Env,
@@ -229,8 +294,8 @@ impl GameContract {
 
         let commitment = commitment_of(&m, &defender).expect("no commitment");
         let idx = sy * GRID + sx;
-        let leaf = leaf_hash(&env, result as u8, &salt.to_array());
-        let root = merkle_root_from_leaf(&env, leaf, idx, &merkle_path);
+        assert!(idx < CELLS, "shot out of bounds");
+        let root = poseidon_root_from_leaf(&env, result, &salt, idx, &merkle_path);
         assert!(root == commitment, "merkle opening mismatch");
 
         let bit = 1u64 << idx;
@@ -263,57 +328,16 @@ impl GameContract {
             m.hits_on_b
         };
         if hits == SHIP_CELLS {
-            m.phase = Phase::Reveal;
-            m.pending_winner = Some(attacker);
+            finish(&env, &mut m, &attacker);
         } else {
             // Players alternate firing.
             m.turn = defender;
-        }
-        save(&env, &m);
-    }
-
-    /// Reveal full board (36 bytes of 0/1) and 64 salts (2048 bytes).
-    /// Returns true if valid; false if the reveal was invalid and the player
-    /// forfeited the pot immediately to the opponent.
-    pub fn reveal(env: Env, player: Address, match_id: u64, board: Bytes, salts: Bytes) -> bool {
-        player.require_auth();
-        let mut m = load(&env, match_id);
-        assert!(m.phase == Phase::Reveal, "not reveal phase");
-        assert!(player == m.player_a || Some(player.clone()) == m.player_b, "not a player");
-
-        let already = if player == m.player_a {
-            m.revealed_a
-        } else {
-            m.revealed_b
-        };
-        assert!(!already, "already revealed");
-
-        let commitment = commitment_of(&m, &player).expect("no commitment");
-        let valid = verify_reveal(&env, &m, &player, &commitment, &board, &salts);
-        if !valid {
-            let opponent = other_player(&m, &player);
-            finish(&env, &mut m, &opponent);
-            return false;
-        }
-
-        if player == m.player_a {
-            m.revealed_a = true;
-        } else {
-            m.revealed_b = true;
-        }
-        m.deadline = env.ledger().timestamp() + m.timeout;
-
-        if m.revealed_a && m.revealed_b {
-            let winner = m.pending_winner.clone().expect("no pending winner");
-            finish(&env, &mut m, &winner);
-        } else {
             save(&env, &m);
         }
-        true
     }
 
     /// Opponent claims a timeout win when `inactive` failed to perform the
-    /// required action (commit / fire / respond / reveal) before the deadline.
+    /// required action (commit / fire / respond) before the deadline.
     pub fn claim_timeout(env: Env, caller: Address, match_id: u64, inactive: Address) {
         caller.require_auth();
         let mut m = load(&env, match_id);
@@ -336,13 +360,6 @@ impl GameContract {
                     inactive != m.pending_attacker // defender must respond
                 } else {
                     inactive == m.turn // turn player must fire
-                }
-            }
-            Phase::Reveal => {
-                if inactive == m.player_a {
-                    !m.revealed_a
-                } else {
-                    !m.revealed_b
                 }
             }
             _ => false,
@@ -412,678 +429,240 @@ fn finish(env: &Env, m: &mut MatchState, winner: &Address) {
     save(env, m);
 }
 
-fn sha256(env: &Env, data: &[u8]) -> [u8; 32] {
-    let b = Bytes::from_slice(env, data);
-    env.crypto().sha256(&b).to_bytes().to_array()
+// ---------- Groth16 verification (BN254) ----------
+
+fn bytes_lt_mod(bytes: &[u8; 32], modulus: &[u8; 32]) -> bool {
+    for i in 0..32 {
+        if bytes[i] < modulus[i] {
+            return true;
+        }
+        if bytes[i] > modulus[i] {
+            return false;
+        }
+    }
+    false
 }
 
-fn leaf_hash(env: &Env, bit: u8, salt: &[u8; 32]) -> [u8; 32] {
-    let mut data = [0u8; 33];
-    data[0] = bit;
-    data[1..33].copy_from_slice(salt);
-    sha256(env, &data)
+fn is_all_zero(bytes: &[u8]) -> bool {
+    let mut acc = 0u8;
+    for b in bytes {
+        acc |= *b;
+    }
+    acc == 0
 }
 
-fn merkle_root_from_leaf(env: &Env, leaf: [u8; 32], index: u32, path: &Bytes) -> BytesN<32> {
-    let mut node = leaf;
+fn copy64(src: &[u8], dst: &mut [u8; 64]) {
+    let mut i = 0;
+    while i < 64 {
+        dst[i] = src[i];
+        i += 1;
+    }
+}
+
+fn copy128(src: &[u8], dst: &mut [u8; 128]) {
+    let mut i = 0;
+    while i < 128 {
+        dst[i] = src[i];
+        i += 1;
+    }
+}
+
+fn parse_vk(env: &Env, blob: &BytesN<VK_BYTES>) -> VerifyingKey {
+    let arr = blob.to_array();
+    let mut alpha_a = [0u8; 64];
+    let mut beta_a = [0u8; 128];
+    let mut gamma_a = [0u8; 128];
+    let mut delta_a = [0u8; 128];
+    copy64(&arr[0..64], &mut alpha_a);
+    copy128(&arr[64..192], &mut beta_a);
+    copy128(&arr[192..320], &mut gamma_a);
+    copy128(&arr[320..448], &mut delta_a);
+    let mut ic = Vec::new(env);
+    for i in 0..4usize {
+        let start = 448 + i * 64;
+        let mut p = [0u8; 64];
+        copy64(&arr[start..start + 64], &mut p);
+        ic.push_back(BytesN::from_array(env, &p));
+    }
+    VerifyingKey {
+        alpha: BytesN::from_array(env, &alpha_a),
+        beta: BytesN::from_array(env, &beta_a),
+        gamma: BytesN::from_array(env, &gamma_a),
+        delta: BytesN::from_array(env, &delta_a),
+        ic,
+    }
+}
+
+fn validate_g1(env: &Env, bytes: &BytesN<64>) -> Bn254G1Affine {
+    let arr = bytes.to_array();
+    assert!(!is_all_zero(&arr), "G1 point is zero/infinity");
+    let mut x = [0u8; 32];
+    let mut y = [0u8; 32];
+    let mut i = 0;
+    while i < 32 {
+        x[i] = arr[i];
+        y[i] = arr[i + 32];
+        i += 1;
+    }
+    assert!(bytes_lt_mod(&x, &BN254_FP_MODULUS_BE), "G1 x not canonical");
+    assert!(bytes_lt_mod(&y, &BN254_FP_MODULUS_BE), "G1 y not canonical");
+    let pt = Bn254G1Affine::from_bytes(bytes.clone());
+    assert!(env.crypto().bn254().g1_is_on_curve(&pt), "G1 point not on curve");
+    pt
+}
+
+fn validate_g2(bytes: &BytesN<128>) -> Bn254G2Affine {
+    let arr = bytes.to_array();
+    assert!(!is_all_zero(&arr), "G2 point is zero/infinity");
+    for i in 0..4usize {
+        let start = i * 32;
+        let mut coord = [0u8; 32];
+        let mut j = 0;
+        while j < 32 {
+            coord[j] = arr[start + j];
+            j += 1;
+        }
+        assert!(bytes_lt_mod(&coord, &BN254_FP_MODULUS_BE), "G2 coordinate not canonical");
+    }
+    // On-curve/subgroup validity is enforced by the host pairing call.
+    Bn254G2Affine::from_bytes(bytes.clone())
+}
+
+fn validate_vk(env: &Env, vk: &VerifyingKey) {
+    assert!(vk.ic.len() == PUBLIC_SIGNALS + 1, "bad verifying key IC length");
+    let alpha = validate_g1(env, &vk.alpha);
+    let beta = validate_g2(&vk.beta);
+    let gamma = validate_g2(&vk.gamma);
+    let delta = validate_g2(&vk.delta);
+    // Soroban has no BN254 G2 on-curve helper, but the host pairing call
+    // deserializes and validates G2 points (on-curve + subgroup) and traps on
+    // malformed input. Force that validation at deploy time with a pairing
+    // identity: e(-alpha, Q) * e(alpha, Q) = 1 for each Q in the VK.
+    let bn = env.crypto().bn254();
+    let neg_alpha = -alpha.clone();
+    for q in [beta, gamma, delta] {
+        let lhs = vec![env, neg_alpha.clone(), alpha.clone()];
+        let rhs = vec![env, q.clone(), q];
+        assert!(bn.pairing_check(lhs, rhs), "malformed G2 in verifying key");
+    }
+    for p in vk.ic.iter() {
+        let _ = validate_g1(env, &p);
+    }
+}
+
+fn validate_fr(bytes: &BytesN<32>) -> Bn254Fr {
+    let arr = bytes.to_array();
+    assert!(bytes_lt_mod(&arr, &BN254_FR_MODULUS_BE), "field element not canonical");
+    Bn254Fr::from_bytes(bytes.clone())
+}
+
+fn address_hash(env: &Env, player: &Address) -> Bn254Fr {
+    let addr_bytes = player.to_string().to_bytes();
+    let digest = env.crypto().sha256(&addr_bytes).to_bytes().to_array();
+    // Leading zero byte + sha256(address)[0..31] keeps the value a canonical
+    // 248-bit field element (< Fr) in the circuit, JS provers and contract.
+    let mut h = [0u8; 32];
+    let mut i = 0;
+    while i < 31 {
+        h[i + 1] = digest[i];
+        i += 1;
+    }
+    Bn254Fr::from_bytes(BytesN::from_array(env, &h))
+}
+
+fn match_id_field(env: &Env, match_id: u64) -> Bn254Fr {
+    let mut b = [0u8; 32];
+    let be = match_id.to_be_bytes();
+    let mut i = 0;
+    while i < 8 {
+        b[24 + i] = be[i];
+        i += 1;
+    }
+    Bn254Fr::from_bytes(BytesN::from_array(env, &b))
+}
+
+fn parse_proof(env: &Env, proof: &BytesN<PROOF_BYTES>) -> (Bn254G1Affine, Bn254G2Affine, Bn254G1Affine) {
+    let arr = proof.to_array();
+    let mut a = [0u8; 64];
+    let mut b = [0u8; 128];
+    let mut c = [0u8; 64];
+    copy64(&arr[0..64], &mut a);
+    copy128(&arr[64..192], &mut b);
+    copy64(&arr[192..256], &mut c);
+    let a_pt = validate_g1(env, &BytesN::from_array(env, &a));
+    let b_pt = validate_g2(&BytesN::from_array(env, &b));
+    let c_pt = validate_g1(env, &BytesN::from_array(env, &c));
+    (a_pt, b_pt, c_pt)
+}
+
+fn verify_groth16(
+    env: &Env,
+    vk: &VerifyingKey,
+    root: &BytesN<32>,
+    match_id: u64,
+    player: &Address,
+    proof: &BytesN<PROOF_BYTES>,
+) -> bool {
+    let root_fr = validate_fr(root);
+    let match_fr = match_id_field(env, match_id);
+    let addr_fr = address_hash(env, player);
+    let (a, b, c) = parse_proof(env, proof);
+
+    let alpha = Bn254G1Affine::from_bytes(vk.alpha.clone());
+    let beta = Bn254G2Affine::from_bytes(vk.beta.clone());
+    let gamma = Bn254G2Affine::from_bytes(vk.gamma.clone());
+    let delta = Bn254G2Affine::from_bytes(vk.delta.clone());
+
+    let bn = env.crypto().bn254();
+    let mut vk_x = Bn254G1Affine::from_bytes(vk.ic.get(0).unwrap());
+    let signals = [&root_fr, &match_fr, &addr_fr];
+    for (i, signal) in signals.iter().enumerate() {
+        let ic_pt = Bn254G1Affine::from_bytes(vk.ic.get((i + 1) as u32).unwrap());
+        let term = bn.g1_mul(&ic_pt, signal);
+        vk_x = bn.g1_add(&vk_x, &term);
+    }
+
+    let neg_a = -a;
+    let lhs = vec![env, neg_a, alpha, vk_x, c];
+    let rhs = vec![env, b, beta, gamma, delta];
+    bn.pairing_check(lhs, rhs)
+}
+
+// ---------- Poseidon Merkle opening ----------
+
+fn poseidon_root_from_leaf(
+    env: &Env,
+    result: u32,
+    salt: &BytesN<32>,
+    index: u32,
+    path: &Bytes,
+) -> BytesN<32> {
+    let salt_arr = salt.to_array();
+    assert!(bytes_lt_mod(&salt_arr, &BN254_FR_MODULUS_BE), "salt not canonical");
+    let mut salt_bytes = Bytes::from_slice(env, &salt_arr);
+    let salt_u = soroban_sdk::U256::from_be_bytes(env, &salt_bytes);
+    let bit_u = soroban_sdk::U256::from_u32(env, result);
+    let mut node = poseidon::hash2(env, &bit_u, &salt_u);
+
     let mut idx = index;
     for level in 0..DEPTH {
         let start = level * 32;
-        let mut sib = [0u8; 32];
-        for j in 0..32 {
-            sib[j as usize] = path.get(start + j).expect("bad merkle path");
+        let mut sib_arr = [0u8; 32];
+        for j in 0..32u32 {
+            sib_arr[j as usize] = path.get(start + j).expect("bad merkle path");
         }
-        let mut data = [0u8; 64];
-        if idx & 1 == 0 {
-            data[0..32].copy_from_slice(&node);
-            data[32..64].copy_from_slice(&sib);
+        assert!(bytes_lt_mod(&sib_arr, &BN254_FR_MODULUS_BE), "path element not canonical");
+        salt_bytes = Bytes::from_slice(env, &sib_arr);
+        let sib = soroban_sdk::U256::from_be_bytes(env, &salt_bytes);
+        node = if idx & 1 == 0 {
+            poseidon::hash2(env, &node, &sib)
         } else {
-            data[0..32].copy_from_slice(&sib);
-            data[32..64].copy_from_slice(&node);
-        }
-        node = sha256(env, &data);
+            poseidon::hash2(env, &sib, &node)
+        };
         idx >>= 1;
     }
-    BytesN::from_array(env, &node)
-}
-
-fn merkle_root_from_reveal(env: &Env, board: &Bytes, salts: &Bytes) -> Option<BytesN<32>> {
-    if board.len() != CELLS || salts.len() != SALTS_BYTES {
-        return None;
-    }
-    let mut nodes = [[0u8; 32]; 64];
-    for i in 0..LEAVES {
-        let bit = if i < CELLS {
-            let b = board.get(i)?;
-            if b > 1 {
-                return None;
-            }
-            b
-        } else {
-            0
-        };
-        let start = i * 32;
-        let mut salt = [0u8; 32];
-        for j in 0..32 {
-            salt[j as usize] = salts.get(start + j)?;
-        }
-        nodes[i as usize] = leaf_hash(env, bit, &salt);
-    }
-    let mut n = LEAVES;
-    while n > 1 {
-        let half = n / 2;
-        for i in 0..half {
-            let mut data = [0u8; 64];
-            data[0..32].copy_from_slice(&nodes[(2 * i) as usize]);
-            data[32..64].copy_from_slice(&nodes[(2 * i + 1) as usize]);
-            nodes[i as usize] = sha256(env, &data);
-        }
-        n = half;
-    }
-    Some(BytesN::from_array(env, &nodes[0]))
-}
-
-fn verify_reveal(
-    env: &Env,
-    m: &MatchState,
-    player: &Address,
-    commitment: &BytesN<32>,
-    board: &Bytes,
-    salts: &Bytes,
-) -> bool {
-    if board.len() != CELLS || salts.len() != SALTS_BYTES {
-        return false;
-    }
-    let root = match merkle_root_from_reveal(env, board, salts) {
-        Some(r) => r,
-        None => return false,
-    };
-    if root != *commitment {
-        return false;
-    }
-
-    let mut cells = [0u8; 36];
-    for i in 0..CELLS {
-        cells[i as usize] = match board.get(i) {
-            Some(b) => b,
-            None => return false,
-        };
-    }
-    if !is_legal_fleet(&cells) {
-        return false;
-    }
-
-    // Every earlier response against this player's board must match the reveal.
-    for i in 0..m.moves.len() {
-        let mv = m.moves.get(i).unwrap();
-        if mv.defender == *player {
-            let idx = (mv.y * GRID + mv.x) as usize;
-            if cells[idx] as u32 != mv.result {
-                return false;
-            }
-        }
-    }
-    true
-}
-
-fn is_legal_fleet(board: &[u8; 36]) -> bool {
-    let mut ones = 0u32;
-    for i in 0..36 {
-        if board[i] > 1 {
-            return false;
-        }
-        ones += board[i] as u32;
-    }
-    if ones != SHIP_CELLS {
-        return false;
-    }
-
-    // Try every length-3 placement, then every pair of length-2 placements.
-    for y in 0..6u32 {
-        for x in 0..4u32 {
-            let mut rem = *board;
-            if clear_if_present(&mut rem, x, y, 3, true) {
-                if cover_two_len2(&rem) {
-                    return true;
-                }
-            }
-        }
-    }
-    for x in 0..6u32 {
-        for y in 0..4u32 {
-            let mut rem = *board;
-            if clear_if_present(&mut rem, x, y, 3, false) {
-                if cover_two_len2(&rem) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
-fn clear_if_present(rem: &mut [u8; 36], x: u32, y: u32, len: u32, horizontal: bool) -> bool {
-    for k in 0..len {
-        let (cx, cy) = if horizontal { (x + k, y) } else { (x, y + k) };
-        let idx = (cy * 6 + cx) as usize;
-        if rem[idx] != 1 {
-            return false;
-        }
-    }
-    for k in 0..len {
-        let (cx, cy) = if horizontal { (x + k, y) } else { (x, y + k) };
-        rem[(cy * 6 + cx) as usize] = 0;
-    }
-    true
-}
-
-fn count_ones(board: &[u8; 36]) -> u32 {
-    let mut n = 0;
-    for i in 0..36 {
-        n += board[i] as u32;
-    }
-    n
-}
-
-fn cover_two_len2(rem: &[u8; 36]) -> bool {
-    if count_ones(rem) != 4 {
-        return false;
-    }
-    for y in 0..6u32 {
-        for x in 0..5u32 {
-            let mut tmp = *rem;
-            if clear_if_present(&mut tmp, x, y, 2, true) {
-                if is_single_len2(&tmp) {
-                    return true;
-                }
-            }
-        }
-    }
-    for x in 0..6u32 {
-        for y in 0..5u32 {
-            let mut tmp = *rem;
-            if clear_if_present(&mut tmp, x, y, 2, false) {
-                if is_single_len2(&tmp) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
-fn is_single_len2(rem: &[u8; 36]) -> bool {
-    if count_ones(rem) != 2 {
-        return false;
-    }
-    let mut first = None;
-    let mut second = None;
-    for y in 0..6u32 {
-        for x in 0..6u32 {
-            if rem[(y * 6 + x) as usize] == 1 {
-                if first.is_none() {
-                    first = Some((x, y));
-                } else {
-                    second = Some((x, y));
-                }
-            }
-        }
-    }
-    match (first, second) {
-        (Some((x1, y1)), Some((x2, y2))) => {
-            (y1 == y2 && x2 == x1 + 1) || (x1 == x2 && y2 == y1 + 1)
-        }
-        _ => false,
-    }
-}
-
-#[cfg(test)]
-mod test {
-    extern crate std;
-    use super::*;
-    use soroban_sdk::testutils::{Address as _, Ledger};
-    use soroban_sdk::token::{Client as TokenClient, StellarAssetClient};
-    use soroban_sdk::{Address, Bytes, BytesN, Env};
-
-    const STAKE: i128 = 100;
-
-    struct BoardData {
-        cells: [u8; 36],
-        salts: [[u8; 32]; 64],
-        root: [u8; 32],
-        levels: std::vec::Vec<std::vec::Vec<[u8; 32]>>,
-    }
-
-    fn h(env: &Env, data: &[u8]) -> [u8; 32] {
-        let b = Bytes::from_slice(env, data);
-        env.crypto().sha256(&b).to_bytes().to_array()
-    }
-
-    fn make_board(env: &Env, cells: [u8; 36], seed: u8) -> BoardData {
-        let mut salts = [[0u8; 32]; 64];
-        for i in 0..64usize {
-            let mut s = [0u8; 32];
-            for j in 0..32usize {
-                s[j] = seed.wrapping_add((i * 7 + j) as u8);
-            }
-            salts[i] = s;
-        }
-        let mut level0 = std::vec::Vec::new();
-        for i in 0..64usize {
-            let bit = if i < 36 { cells[i] } else { 0 };
-            let mut data = [0u8; 33];
-            data[0] = bit;
-            data[1..33].copy_from_slice(&salts[i]);
-            level0.push(h(env, &data));
-        }
-        let mut levels = std::vec::Vec::new();
-        levels.push(level0);
-        while levels.last().unwrap().len() > 1 {
-            let prev = levels.last().unwrap();
-            let mut next = std::vec::Vec::new();
-            for i in 0..prev.len() / 2 {
-                let mut data = [0u8; 64];
-                data[0..32].copy_from_slice(&prev[2 * i]);
-                data[32..64].copy_from_slice(&prev[2 * i + 1]);
-                next.push(h(env, &data));
-            }
-            levels.push(next);
-        }
-        let root = levels.last().unwrap()[0];
-        BoardData {
-            cells,
-            salts,
-            root,
-            levels,
-        }
-    }
-
-    fn commitment(env: &Env, b: &BoardData) -> BytesN<32> {
-        BytesN::from_array(env, &b.root)
-    }
-
-    fn path(env: &Env, b: &BoardData, idx: u32) -> Bytes {
-        let mut out = [0u8; 192];
-        let mut i = idx;
-        for level in 0..6usize {
-            let sib = (i as usize) ^ 1;
-            out[level * 32..(level + 1) * 32].copy_from_slice(&b.levels[level][sib]);
-            i >>= 1;
-        }
-        Bytes::from_slice(env, &out)
-    }
-
-    fn board_bytes(env: &Env, b: &BoardData) -> Bytes {
-        Bytes::from_slice(env, &b.cells)
-    }
-
-    fn salts_bytes(env: &Env, b: &BoardData) -> Bytes {
-        let mut flat = [0u8; 2048];
-        for i in 0..64usize {
-            flat[i * 32..(i + 1) * 32].copy_from_slice(&b.salts[i]);
-        }
-        Bytes::from_slice(env, &flat)
-    }
-
-    fn legal_board_a() -> [u8; 36] {
-        let mut c = [0u8; 36];
-        // length 3 horizontal at row 0 cols 0..3
-        c[0] = 1;
-        c[1] = 1;
-        c[2] = 1;
-        // length 2 horizontal at row 2 cols 1..3
-        c[2 * 6 + 1] = 1;
-        c[2 * 6 + 2] = 1;
-        // length 2 vertical at col 4 rows 4..6
-        c[4 * 6 + 4] = 1;
-        c[5 * 6 + 4] = 1;
-        c
-    }
-
-    fn legal_board_b() -> [u8; 36] {
-        let mut c = [0u8; 36];
-        // length 3 vertical at col 5 rows 0..3
-        c[0 * 6 + 5] = 1;
-        c[1 * 6 + 5] = 1;
-        c[2 * 6 + 5] = 1;
-        // length 2 horizontal at row 3 cols 0..2
-        c[3 * 6 + 0] = 1;
-        c[3 * 6 + 1] = 1;
-        // length 2 vertical at col 2 rows 4..6
-        c[4 * 6 + 2] = 1;
-        c[5 * 6 + 2] = 1;
-        c
-    }
-
-    fn setup<'a>(env: &'a Env) -> (GameContractClient<'a>, Address, Address, Address, Address) {
-        env.mock_all_auths();
-        env.ledger().set_timestamp(1_000);
-        let p1 = Address::generate(env);
-        let p2 = Address::generate(env);
-        let admin = Address::generate(env);
-        let sac = env.register_stellar_asset_contract_v2(admin);
-        let asset = sac.address();
-        let token_admin = StellarAssetClient::new(env, &asset);
-        token_admin.mint(&p1, &(STAKE * 10));
-        token_admin.mint(&p2, &(STAKE * 10));
-        let contract_id = env.register(GameContract, ());
-        let client = GameContractClient::new(env, &contract_id);
-        (client, asset, p1, p2, contract_id)
-    }
-
-    fn bal(env: &Env, asset: &Address, who: &Address) -> i128 {
-        TokenClient::new(env, asset).balance(who)
-    }
-
-    fn start_committed<'a>(
-        env: &'a Env,
-        client: &GameContractClient<'a>,
-        asset: &Address,
-        p1: &Address,
-        p2: &Address,
-        ba: &BoardData,
-        bb: &BoardData,
-    ) -> u64 {
-        let id = client.create_match(p1, asset, &STAKE, &60);
-        client.join_match(p2, &id);
-        client.commit_board(p1, &id, &commitment(env, ba));
-        client.commit_board(p2, &id, &commitment(env, bb));
-        id
-    }
-
-    fn open_and_respond(
-        env: &Env,
-        client: &GameContractClient<'_>,
-        defender: &Address,
-        board: &BoardData,
-        id: u64,
-        x: u32,
-        y: u32,
-    ) {
-        let idx = y * 6 + x;
-        let result = board.cells[idx as usize] as u32;
-        client.respond(
-            defender,
-            &id,
-            &result,
-            &BytesN::from_array(env, &board.salts[idx as usize]),
-            &path(env, board, idx),
-        );
-    }
-
-    fn play_to_reveal_p1_wins(
-        env: &Env,
-        client: &GameContractClient<'_>,
-        p1: &Address,
-        p2: &Address,
-        ba: &BoardData,
-        bb: &BoardData,
-        id: u64,
-    ) {
-        let hit_cells = [5u32, 11, 17, 18, 19, 26, 32]; // p2 legal board cells
-        let water_cells = [3u32, 4, 5, 6, 7, 8]; // water on p1 board
-        for k in 0..7usize {
-            let hc = hit_cells[k];
-            client.fire(p1, &id, &(hc % 6), &(hc / 6));
-            open_and_respond(env, client, p2, bb, id, hc % 6, hc / 6);
-            if k < 6 {
-                let wc = water_cells[k];
-                client.fire(p2, &id, &(wc % 6), &(wc / 6));
-                open_and_respond(env, client, p1, ba, id, wc % 6, wc / 6);
-            }
-        }
-        let m = client.get_match(&id);
-        assert!(m.phase == Phase::Reveal);
-        assert_eq!(m.hits_on_b, 7);
-    }
-
-    #[test]
-    fn happy_path_commit_play_reveal_payout() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 9);
-        assert_eq!(bal(&env, &asset, &p2), STAKE * 9);
-
-        play_to_reveal_p1_wins(&env, &client, &p1, &p2, &ba, &bb, id);
-
-        assert!(client.reveal(&p1, &id, &board_bytes(&env, &ba), &salts_bytes(&env, &ba)));
-        let m = client.get_match(&id);
-        assert!(m.phase == Phase::Reveal);
-        assert!(client.reveal(&p2, &id, &board_bytes(&env, &bb), &salts_bytes(&env, &bb)));
-        let m = client.get_match(&id);
-        assert!(m.phase == Phase::Finished);
-        assert_eq!(m.winner, Some(p1.clone()));
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 11);
-        assert_eq!(bal(&env, &asset, &p2), STAKE * 9);
-    }
-
-    #[test]
-    #[should_panic(expected = "merkle opening mismatch")]
-    fn respond_wrong_salt_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &5, &0);
-        client.respond(&p2, &id, &1, &BytesN::from_array(&env, &[0xFF; 32]), &path(&env, &bb, 5));
-    }
-
-    #[test]
-    #[should_panic(expected = "merkle opening mismatch")]
-    fn respond_false_hit_miss_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &5, &0);
-        // Claim miss on a ship cell using the real salt/path but wrong bit.
-        client.respond(&p2, &id, &0, &BytesN::from_array(&env, &bb.salts[5]), &path(&env, &bb, 5));
-    }
-
-    #[test]
-    #[should_panic(expected = "merkle opening mismatch")]
-    fn respond_tampered_path_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &5, &0);
-        let mut p = [0u8; 192];
-        let orig = path(&env, &bb, 5);
-        for i in 0..192u32 {
-            p[i as usize] = orig.get(i).unwrap();
-        }
-        p[0] ^= 0xFF;
-        client.respond(&p2, &id, &1, &BytesN::from_array(&env, &bb.salts[5]), &Bytes::from_array(&env, &p));
-    }
-
-    #[test]
-    #[should_panic(expected = "not the defender")]
-    fn respond_by_attacker_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &5, &0);
-        client.respond(&p1, &id, &1, &BytesN::from_array(&env, &bb.salts[5]), &path(&env, &bb, 5));
-    }
-
-    #[test]
-    #[should_panic(expected = "not your turn")]
-    fn fire_out_of_turn_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p2, &id, &0, &0);
-    }
-
-    #[test]
-    #[should_panic(expected = "shot out of bounds")]
-    fn fire_out_of_bounds_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &6, &0);
-    }
-
-    #[test]
-    #[should_panic(expected = "cell already fired")]
-    fn fire_duplicate_cell_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &5, &0);
-        open_and_respond(&env, &client, &p2, &bb, id, 5, 0);
-        client.fire(&p2, &id, &3, &0);
-        open_and_respond(&env, &client, &p1, &ba, id, 3, 0);
-        client.fire(&p1, &id, &5, &0);
-    }
-
-    #[test]
-    fn reveal_illegal_fleet_forfeits_pot() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        // Illegal: diagonal cells plus one extra cell; no straight 3/2/2 fleet.
-        let mut bad = [0u8; 36];
-        for i in 0..6 {
-            bad[i * 7] = 1;
-        }
-        bad[2] = 1;
-        let bb = make_board(&env, bad, 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-
-        let hit_cells = [0u32, 7, 14, 21, 28, 35, 2];
-        let water_cells = [3u32, 4, 5, 6, 7, 8];
-        for k in 0..7usize {
-            let hc = hit_cells[k];
-            client.fire(&p1, &id, &(hc % 6), &(hc / 6));
-            open_and_respond(&env, &client, &p2, &bb, id, hc % 6, hc / 6);
-            if k < 6 {
-                let wc = water_cells[k];
-                client.fire(&p2, &id, &(wc % 6), &(wc / 6));
-                open_and_respond(&env, &client, &p1, &ba, id, wc % 6, wc / 6);
-            }
-        }
-        assert!(client.get_match(&id).phase == Phase::Reveal);
-        let ok = client.reveal(&p2, &id, &board_bytes(&env, &bb), &salts_bytes(&env, &bb));
-        assert!(!ok);
-        let m = client.get_match(&id);
-        assert!(m.phase == Phase::Finished);
-        assert_eq!(m.winner, Some(p1.clone()));
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 11);
-    }
-
-    #[test]
-    fn reveal_bad_commitment_forfeits_pot() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        play_to_reveal_p1_wins(&env, &client, &p1, &p2, &ba, &bb, id);
-        // Wrong salts -> root mismatch -> forfeit.
-        let ok = client.reveal(&p2, &id, &board_bytes(&env, &bb), &salts_bytes(&env, &ba));
-        assert!(!ok);
-        let m = client.get_match(&id);
-        assert!(m.phase == Phase::Finished);
-        assert_eq!(m.winner, Some(p1.clone()));
-    }
-
-    #[test]
-    fn missing_reveal_timeout_forfeits_pot() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        play_to_reveal_p1_wins(&env, &client, &p1, &p2, &ba, &bb, id);
-        assert!(client.reveal(&p1, &id, &board_bytes(&env, &ba), &salts_bytes(&env, &ba)));
-        let deadline = client.get_match(&id).deadline;
-        env.ledger().set_timestamp(deadline + 1);
-        client.claim_timeout(&p1, &id, &p2);
-        let m = client.get_match(&id);
-        assert!(m.phase == Phase::Finished);
-        assert_eq!(m.winner, Some(p1.clone()));
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 11);
-    }
-
-    #[test]
-    fn missing_respond_timeout_forfeits_pot() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &5, &0);
-        let deadline = client.get_match(&id).deadline;
-        env.ledger().set_timestamp(deadline + 1);
-        client.claim_timeout(&p1, &id, &p2);
-        assert_eq!(client.get_match(&id).winner, Some(p1.clone()));
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 11);
-    }
-
-    #[test]
-    fn missing_fire_timeout_forfeits_pot() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let ba = make_board(&env, legal_board_a(), 1);
-        let bb = make_board(&env, legal_board_b(), 50);
-        let id = start_committed(&env, &client, &asset, &p1, &p2, &ba, &bb);
-        client.fire(&p1, &id, &5, &0);
-        open_and_respond(&env, &client, &p2, &bb, id, 5, 0);
-        // Now p2's turn to fire; let them time out.
-        let deadline = client.get_match(&id).deadline;
-        env.ledger().set_timestamp(deadline + 1);
-        client.claim_timeout(&p1, &id, &p2);
-        assert_eq!(client.get_match(&id).winner, Some(p1.clone()));
-    }
-
-    #[test]
-    fn missing_commit_timeout_forfeits_pot() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let id = client.create_match(&p1, &asset, &STAKE, &60);
-        client.join_match(&p2, &id);
-        let deadline = client.get_match(&id).deadline;
-        env.ledger().set_timestamp(deadline + 1);
-        client.claim_timeout(&p1, &id, &p2);
-        assert_eq!(client.get_match(&id).winner, Some(p1.clone()));
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 11);
-    }
-
-    #[test]
-    #[should_panic(expected = "timeout not reached")]
-    fn early_timeout_claim_panics() {
-        let env = Env::default();
-        let (client, asset, p1, p2, _) = setup(&env);
-        let id = client.create_match(&p1, &asset, &STAKE, &60);
-        client.join_match(&p2, &id);
-        client.claim_timeout(&p1, &id, &p2);
-    }
-
-    #[test]
-    fn cancel_unjoined_refunds_creator() {
-        let env = Env::default();
-        let (client, asset, p1, _p2, _) = setup(&env);
-        let id = client.create_match(&p1, &asset, &STAKE, &60);
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 9);
-        client.cancel_unjoined(&p1, &id);
-        assert_eq!(bal(&env, &asset, &p1), STAKE * 10);
-        assert!(client.get_match(&id).phase == Phase::Cancelled);
-    }
+    let out = node.to_be_bytes();
+    let mut root_arr = [0u8; 32];
+    out.copy_into_slice(&mut root_arr);
+    BytesN::from_array(env, &root_arr)
 }

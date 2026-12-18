@@ -1,0 +1,46 @@
+{
+  "gameContractId": "CDU3SFOPX32DSH67T5OHAG7BXPV4KOPTOMPKWKEB4INKY747ZU3SCWCS",
+  "assetContractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "stakeStroops": "10000000",
+  "matchId": 0,
+  "players": {
+    "a": "GDOAYV7XFZ5HRZUWG6AOVFR3V3SKLSJBSGVM4WT5M7YFT23DF2SXSXBO",
+    "b": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T"
+  },
+  "commitments": {
+    "a": "1d70f5e280e7e7bdcb61ec8b3de0b52df850547ccbe72ffeb9a337f87b94ae16",
+    "b": "0c72358715c11b8ac62519377e27c30a9896ece66c70c89a2e90fc6380012ddd"
+  },
+  "txHashes": {
+    "create_match": "9efcae0cfe2a1e836ad0692ccb2f7462e1ec3def2894dc3e177489da25b00c7e",
+    "join_match": "cfc92a67b5fe54c97476667faa2217711764aa080d3e4b844538e27a73dcc024",
+    "commit_a": "13e88660d4853f74855b5c3c4d569015db018c524b79feb3a690b2255222fb5b",
+    "commit_b": "422a5070eb1c5caaf6bd8803fa08ccba03ae284d0c817b0de440ae71cbe88c1e",
+    "fire_a_0": "673a406bc2e99cdb52ccdc9b0d50320c3fbc2e2c41a3a2889e74d3911141f501",
+    "respond_b_0": "03d7bb1a9766870df7d5014567efdf1cce9a7d907de032840d909c3fae4bda4e",
+    "fire_b_0": "ccd9de5b30b96bcd77972a6c675556b0caeea534ae9837d73a1c48ac1bf6db52",
+    "respond_a_0": "a64c4f4092a9acf142ea07306ce75d7a6a3ba55a00a57241ff5438cba96370c6",
+    "fire_a_1": "686d2ab801c04ac90f44a631688b44ac02c69b4eaaa0edd912c4eea2a248e8ae",
+    "respond_b_1": "ceff6a1d717428fa0e204c781a0c21d32783fe1c57854e2eeefea8958bc98da3",
+    "fire_b_1": "22cecc27f289092be18b20e2751edca090b3254afec10c586c28ba4dac1c4c1c",
+    "respond_a_1": "6ccd5a408e55419245dd25af7f34d187d3e6c9e639ee59161ed33d08949dab87",
+    "fire_a_2": "fc09d3369b6a64280d360348a025ea89ace148ead5c38fb2418069782beab2b1",
+    "respond_b_2": "365438ea0533fdaac53a3465b536a66e6b649b5c6ae6ba0b43131fc6f441b55f",
+    "fire_b_2": "0a093157e7de5fe1a03ec81b7f2a740b65d37051ba9d85a2a41dac26dd878a10",
+    "respond_a_2": "fe3a0c2647c2d9a8d67420497df29c4b2622fb328cf4ab8f0c7eab2ddf9fbd84",
+    "fire_a_3": "c3d85bcf1ee355d440bf5ca03a8a15526ee45df7395c5a34c4b12fe5dcf3f4d2",
+    "respond_b_3": "0608dab9d15e8add7924555225b4c608892ad59f0debcc990b397b95338fcda4",
+    "fire_b_3": "88cea3730173fc86e0c41589de0585b4ccffbb8e13df5097e9a8882c10d96ba2",
+    "respond_a_3": "868383ebec84fb6ab562d2176c66465ad64b87aa097729a91971b3ca2a6bb022",
+    "fire_a_4": "5aea5c0b79ad1521db7d51b9d011a6f435ca36d38ea7149cd44058aab5b4b9fe",
+    "respond_b_4": "73e92b0bf070c08aec4c3923a5b3385dd35544018869dacc219fce883ad4a281",
+    "fire_b_4": "109596220660a5b737349a1b2fad6d516de89f23578aa3f872fdc02d75adca9f",
+    "respond_a_4": "53511655f8fad3268f0ebf3efcc5958a90a14130955ed39281a0918e550b0f5c",
+    "fire_a_5": "8031b984f0de694fa1e1a001c54f557498ff98230515fa62732231a52a7839db",
+    "respond_b_5": "a903d2bcda1ae22caae593ece81ee5c90af687ac46c80de9121d86e659549387",
+    "fire_b_5": "8681cd8f0f117655e6decff079f9a70627d5dcea9f224e11c375e022c19479c7",
+    "respond_a_5": "264996863124783f5cfd59a582c15e8f387ab6f245e8d7d89ae67b960e8a9266",
+    "fire_a_6": "2dbb7fe136325e33160dc0a6ce20d855dd1ff5d952c4d5334fdad4e0ee409a08",
+    "respond_b_6": "f262a1890bca2a44dbf2424865f6a6275a1b988fd156e90977adc01aedbf0866"
+  }
+}

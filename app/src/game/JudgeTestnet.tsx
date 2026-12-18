@@ -34,10 +34,6 @@ interface JudgeState {
 	opponent: string | null
 	playerA: string
 	playerB: string | null
-	revealedA: boolean
-	revealedB: boolean
-	judgeRevealed: boolean
-	opponentRevealed: boolean
 	judgeHits: number
 	opponentHits: number
 	moveCount: number
@@ -100,8 +96,6 @@ function phaseLabel(state: JudgeState | null): string {
 			return "committing"
 		case "Playing":
 			return "playing"
-		case "Reveal":
-			return "reveal"
 		case "Finished":
 			return "finished"
 		case "Cancelled":
@@ -392,7 +386,7 @@ export function JudgeTestnet({
 									<div className="radar" />
 									<span>
 										{running
-											? "submitting real testnet transactions…"
+											? "proving fleet & submitting real testnet transactions…"
 											: "starting managed demo match…"}
 									</span>
 								</>
@@ -418,9 +412,8 @@ export function JudgeTestnet({
 						{state ? (
 							<div className="on" style={{ margin: 0 }}>
 								Managed hits {state.judgeHits}/7 · {agentName} hits{" "}
-								{state.opponentHits}/7 · moves {state.moveCount} · reveals{" "}
-								{state.revealedA ? "A✓" : "A—"}{" "}
-								{state.revealedB ? "B✓" : "B—"}
+								{state.opponentHits}/7 · moves {state.moveCount} · fleet proofs
+								verified on-chain
 								{state.phase === "Finished" && state.winner
 									? ` · winner ${shortAddr(state.winner)}`
 									: ""}

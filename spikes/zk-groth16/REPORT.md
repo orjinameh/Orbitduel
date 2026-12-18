@@ -1,5 +1,7 @@
 # Groth16 fleet-legality ZK spike — report
 
+> **Post-integration note (2026-12-18):** this report describes the archived feasibility spike on `zk-spike` (Poseidon chain commitment, 22,263 constraints, caller-supplied VK demo). The integrated game on `zk-integrate` now uses a 64-leaf Poseidon Merkle root, a 52,701-constraint circuit, a constructor-pinned VK, and the new testnet contract `CDU3SFOPX32DSH67T5OHAG7BXPV4KOPTOMPKWKEB4INKY747ZU3SCWCS` (Gate 4 match #0). See `zk/README.md` and `docs/CRYPTO.md` for the current architecture, ceremony caveats and evidence. The statements below about the game still using SHA-256/reveal apply to the historical spike context only.
+
 **Date:** 2026-12-18
 **Branch:** `zk-spike` (not merged to `main`)
 **Scope:** Strictly time-boxed spike: can a Soroban contract verify a Groth16 proof that a committed 6x6 board is a legal 3/2/2 fleet, with board and salt private and only the commitment public?

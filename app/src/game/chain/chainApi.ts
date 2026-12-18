@@ -77,11 +77,16 @@ export async function commitBoard(
 	wallet: ChainWallet,
 	matchId: bigint,
 	board: CommittedBoard,
+	proof: Uint8Array,
 ): Promise<SubmitResult> {
+	if (proof.length !== 256) {
+		throw new Error(`expected a 256-byte Groth16 proof, got ${proof.length}`)
+	}
 	const tx = await wallet.client.commit_board({
 		player: wallet.address,
 		match_id: matchId,
-		commitment: Buffer.from(board.root),
+		root: Buffer.from(board.root),
+		proof: Buffer.from(proof),
 	})
 	return wallet.submit(tx)
 }
@@ -114,31 +119,6 @@ export async function respondOpening(
 		salt: Buffer.from(opening.salt),
 		merkle_path: Buffer.from(opening.path),
 	})
-	return wallet.submit(tx)
-}
-
-export async function revealBoard(
-	wallet: ChainWallet,
-	matchId: bigint,
-	board: CommittedBoard,
-): Promise<SubmitResult> {
-	const boardBytes = Buffer.from(board.cells)
-	const saltsBytes = Buffer.concat(
-		board.salts.map((s) => Buffer.from(s)),
-	)
-	const tx = await wallet.client.reveal({
-		player: wallet.address,
-		match_id: matchId,
-		board: boardBytes,
-		salts: saltsBytes,
-	})
-	if (tx.result === false) {
-		return {
-			success: false,
-			error:
-				"Contract simulation rejected this reveal (commitment/move mismatch). Refusing to submit a forfeiting reveal.",
-		}
-	}
 	return wallet.submit(tx)
 }
 
@@ -298,11 +278,6 @@ export function mustActPlayer(state: MatchState): string | null {
 				: state.player_a
 		}
 		return state.turn
-	}
-	if (tag === "Reveal") {
-		if (!state.revealed_a) return state.player_a
-		if (state.player_b && !state.revealed_b) return state.player_b
-		return null
 	}
 	return null
 }

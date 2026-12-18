@@ -1,6 +1,13 @@
-// Node-side Orbit Duel board commitment helpers (SHA-256 Merkle tree, 64 leaves).
-// MUST match contracts/game/src/lib.rs exactly.
+// Node-side Orbit Duel board commitment helpers (Poseidon Merkle tree, 64 leaves).
+// MUST match contracts/game/src/lib.rs, zk/circuit/fleet.circom and
+// app/src/game/board.ts.
 import { createHash, randomBytes } from "node:crypto";
+import {
+  bigIntToBytes32,
+  bytesToBigInt,
+  poseidon2,
+} from "./poseidon.mjs";
+import { POSEIDON_FIELD } from "./poseidonConstants.mjs";
 
 export const GRID = 6;
 export const CELLS = 36;
@@ -13,40 +20,57 @@ export function sha256(...parts) {
   return h.digest();
 }
 
-export function leafHash(bit, salt) {
-  return sha256(Buffer.from([bit]), salt);
+/** Canonical BN254 scalar (reduce mod Fr if needed; valid salts are unchanged). */
+export function canonicalSalt(bytes) {
+  const buf = Buffer.from(bytes);
+  if (buf.length !== 32) throw new Error("salt must be 32 bytes");
+  const n = bytesToBigInt(buf);
+  if (n < POSEIDON_FIELD) return buf;
+  return Buffer.from(bigIntToBytes32(n % POSEIDON_FIELD));
 }
 
-export function buildBoard(cells, { salts, seed } = {}) {
+export function leafHash(bit, salt) {
+  return Buffer.from(
+    bigIntToBytes32(poseidon2(BigInt(bit & 1), bytesToBigInt(canonicalSalt(salt)))),
+  );
+}
+
+export function buildBoard(cells, { salts, seed, ships } = {}) {
   if (cells.length !== CELLS) throw new Error("board must have 36 cells");
   if (!salts) {
     salts = [];
     for (let i = 0; i < LEAVES; i++) {
       if (seed !== undefined) {
         const s = Buffer.alloc(32);
-        for (let j = 0; j < 32; j++) s[j] = (seed + i * 7 + j) & 0xff;
+        for (let j = 0; j < 31; j++) s[j] = (seed + i * 7 + j) & 0xff;
         salts.push(s);
       } else {
-        salts.push(randomBytes(32));
+        const s = Buffer.alloc(32);
+        randomBytes(31).copy(s);
+        salts.push(s);
       }
     }
   }
+  if (salts.length !== LEAVES) throw new Error("expected 64 salts");
+  const useSalts = salts.map((s) => canonicalSalt(s));
   const levels = [];
   let level = [];
   for (let i = 0; i < LEAVES; i++) {
-    const bit = i < CELLS ? cells[i] : 0;
-    level.push(leafHash(bit, salts[i]));
+    if (i < CELLS) level.push(leafHash(cells[i], useSalts[i]));
+    else level.push(Buffer.alloc(32));
   }
   levels.push(level);
   while (level.length > 1) {
     const next = [];
     for (let i = 0; i < level.length; i += 2) {
-      next.push(sha256(level[i], level[i + 1]));
+      const l = bytesToBigInt(level[i]);
+      const r = bytesToBigInt(level[i + 1]);
+      next.push(Buffer.from(bigIntToBytes32(poseidon2(l, r))));
     }
     levels.push(next);
     level = next;
   }
-  return { cells: [...cells], salts, levels, root: levels[DEPTH][0] };
+  return { cells: [...cells], salts: useSalts, levels, root: levels[DEPTH][0], ships };
 }
 
 export function merklePath(board, index) {
@@ -65,6 +89,71 @@ export function boardBytes(board) {
 
 export function saltsBytes(board) {
   return Buffer.concat(board.salts);
+}
+
+/** Placement hints in fixed [length 3, 2, 2] order, or null. */
+export function placementHintsFromShips(ships) {
+  if (!Array.isArray(ships) || ships.length !== 3) return null;
+  const ordered = [...ships].sort((a, b) => b.len - a.len);
+  if (ordered.map((s) => s.len).join(",") !== "3,2,2") return null;
+  if (ordered.some((s) => s.x < 0 || s.y < 0)) return null;
+  return {
+    shipX: ordered.map((s) => s.x),
+    shipY: ordered.map((s) => s.y),
+    shipDir: ordered.map((s) => (s.v || s.dir ? 1 : 0)),
+  };
+}
+
+/** Recover one valid placement-hint witness from a legal board's cells. */
+export function findPlacementHints(cells) {
+  if (!isLegalFleet(cells)) return null;
+  const placements = (len) => {
+    const out = [];
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        for (const v of [0, 1]) {
+          const cs = [];
+          let ok = true;
+          for (let k = 0; k < len; k++) {
+            const cx = v ? x : x + k;
+            const cy = v ? y + k : y;
+            if (cx >= GRID || cy >= GRID || cells[cy * GRID + cx] !== 1) {
+              ok = false;
+              break;
+            }
+            cs.push(cy * GRID + cx);
+          }
+          if (ok) out.push({ x, y, v, cells: cs });
+        }
+      }
+    }
+    return out;
+  };
+  const p2s = placements(2);
+  for (const p3 of placements(3)) {
+    const rem1 = [...cells];
+    for (const c of p3.cells) rem1[c] = 0;
+    for (let i = 0; i < p2s.length; i++) {
+      const a = p2s[i];
+      if (a.cells.some((c) => rem1[c] !== 1)) continue;
+      const rem2 = [...rem1];
+      for (const c of a.cells) rem2[c] = 0;
+      for (let j = i + 1; j < p2s.length; j++) {
+        const b = p2s[j];
+        if (b.cells.some((c) => rem2[c] !== 1)) continue;
+        const rem3 = [...rem2];
+        for (const c of b.cells) rem3[c] = 0;
+        if (rem3.every((v) => v === 0)) {
+          return {
+            shipX: [p3.x, a.x, b.x],
+            shipY: [p3.y, a.y, b.y],
+            shipDir: [p3.v, a.v, b.v],
+          };
+        }
+      }
+    }
+  }
+  return null;
 }
 
 export function isLegalFleet(cells) {
