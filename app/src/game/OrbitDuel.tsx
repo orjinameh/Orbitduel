@@ -1,0 +1,249 @@
+import { useEffect, useMemo, useState } from "react"
+import {
+	autoShips,
+	blankShips,
+	cellsOf,
+	gridOf,
+	type Ship,
+} from "./board"
+import { Battle, type EndResult } from "./Battle"
+import { IsoBoard } from "./IsoBoard"
+import { Setup } from "./Setup"
+import { setMuted } from "./sound"
+import "./orbit-duel.css"
+
+type Screen = "home" | "setup" | "battle" | "result"
+type Mode = "nova" | "practice" | "judge"
+
+const GAME_CONTRACT =
+	"CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2"
+const MATCH2_REVEAL_TX =
+	"64a217280b53786a85be0c3faa3259611fced44c87f7e35e370c1486819083d3"
+
+export default function OrbitDuel() {
+	const [screen, setScreen] = useState<Screen>("home")
+	const [mode, setMode] = useState<Mode>("practice")
+	const [ships, setShips] = useState<Ship[]>(blankShips)
+	const [muted, setMutedState] = useState(false)
+	const [game, setGame] = useState(0)
+	const [result, setResult] = useState<EndResult | null>(null)
+
+	const demo = useMemo(() => {
+		const a = autoShips()
+		const g = gridOf(a)
+		const sh = Array<number>(36).fill(0)
+		sh[cellsOf(a[0] as Ship)[0] as number] = 2
+		sh[cellsOf(a[1] as Ship)[1] as number] = 2
+		let k = 0
+		g.forEach((v, i) => {
+			if (v < 0 && k < 5 && (i * 7) % 5 === 1) {
+				sh[i] = 1
+				k++
+			}
+		})
+		return { ships: a, shots: sh }
+	}, [])
+
+	useEffect(() => {
+		const prevBody = document.body.style.background
+		const prevHtml = document.documentElement.style.background
+		document.body.style.background = "#083c66"
+		document.documentElement.style.background = "#083c66"
+		return () => {
+			document.body.style.background = prevBody
+			document.documentElement.style.background = prevHtml
+		}
+	}, [])
+
+	const toggleMute = () => {
+		const next = !muted
+		setMutedState(next)
+		setMuted(next)
+	}
+
+	const go = (m: Mode, quick: boolean) => {
+		setMode(m)
+		setShips(quick ? autoShips() : blankShips())
+		setGame((x) => x + 1)
+		setScreen(quick ? "battle" : "setup")
+	}
+
+	const onEnd = (r: EndResult) => {
+		setResult(r)
+		setScreen("result")
+	}
+
+	return (
+		<div className="od-root">
+			<div className="od-app">
+				<div className="top">
+					<b
+						className="disp od-logo"
+						onClick={() => setScreen("home")}
+					>
+						ORBIT<span style={{ color: "var(--od-phos)" }}>DUEL</span>
+					</b>
+					<span className="od-top-right">
+						<span className="pill">
+							LOCAL BOT · <b>NO WALLET</b>
+						</span>{" "}
+						<button
+							className="pill od-mute"
+							onClick={toggleMute}
+							aria-label="toggle sound"
+						>
+							{muted ? "🔇" : "🔊"}
+						</button>
+					</span>
+				</div>
+
+				{screen === "home" && (
+					<>
+						<div className="hero">
+							<h1>
+								ORBIT
+								<br />
+								<span>DUEL</span>
+							</h1>
+							<p>
+								Naval battle where every shot is provably fair. Boards are
+								committed with a SHA-256 Merkle root, each shot opens one
+								committed leaf, and both fleets are revealed at the end.
+							</p>
+						</div>
+						<IsoBoard id="h" ships={demo.ships} shots={demo.shots} />
+						<div className="card nova">
+							<div className="av">N</div>
+							<div>
+								<h2 style={{ fontSize: 20 }}>Commander Nova</h2>
+								<div className="on">
+									● LOCAL BOT · NO WALLET · PLAYS FAIR VIA COMMITMENTS
+								</div>
+								<div className="stats">
+									<span className="pill">
+										PRACTICE <b>FREE</b>
+									</span>
+									<span className="pill">SHA-256 COMMIT</span>
+									<span className="pill">MERKLE OPENINGS</span>
+								</div>
+							</div>
+						</div>
+						<div className="row">
+							<button className="btn" onClick={() => go("nova", false)}>
+								Play Nova · free
+							</button>
+							<button
+								className="btn ghost"
+								onClick={() => go("practice", false)}
+							>
+								Practice · free
+							</button>
+							<button
+								className="btn ghost"
+								onClick={() => go("judge", true)}
+							>
+								Judge mode · one tap
+							</button>
+						</div>
+						<div className="card od-evidence">
+							<h2 style={{ fontSize: 16 }}>Live on Stellar testnet</h2>
+							<p>
+								Game contract{" "}
+								<a
+									href={`https://stellar.expert/explorer/testnet/contract/${GAME_CONTRACT}`}
+									target="_blank"
+									rel="noreferrer"
+								>
+									{GAME_CONTRACT.slice(0, 6)}…{GAME_CONTRACT.slice(-4)}
+								</a>
+								. Match #2 settled on testnet: 1 XLM each, 32 transactions,
+								both board reveals verified.{" "}
+								<a
+									href={`https://stellar.expert/explorer/testnet/tx/${MATCH2_REVEAL_TX}`}
+									target="_blank"
+									rel="noreferrer"
+								>
+									view reveal tx
+								</a>
+								.
+							</p>
+							<p className="on">
+								This local match runs the same commitment/open logic in your
+								browser. Browser wallet play on testnet is not wired yet.
+							</p>
+						</div>
+					</>
+				)}
+
+				{screen === "setup" && (
+					<Setup
+						ships={ships}
+						setShips={setShips}
+						onGo={() => {
+							setGame((x) => x + 1)
+							setScreen("battle")
+						}}
+					/>
+				)}
+
+				{screen === "battle" && (
+					<Battle key={game} mine={ships} mode={mode} onEnd={onEnd} />
+				)}
+
+				{screen === "result" && result && (
+					<div
+						className="card od-result"
+						style={{
+							textAlign: "center",
+							display: "grid",
+							gap: 10,
+							padding: 26,
+						}}
+					>
+						<div
+							className="big disp"
+							style={{
+								color: result.won ? "var(--od-phos)" : "var(--od-hit)",
+							}}
+						>
+							{result.won ? "VICTORY" : "SUNK"}
+						</div>
+						<div>
+							{result.won
+								? "Enemy fleet on the seabed. Both boards were revealed and every shot response matched the commitments."
+								: "Nova’s fleet won. Both boards were revealed and every shot response matched the commitments."}
+						</div>
+						<div className="pill" style={{ justifySelf: "center" }}>
+							LOCAL PRACTICE · NO STAKE · NO WALLET
+						</div>
+						<div className="pill" style={{ justifySelf: "center" }}>
+							{result.verified ? "✓ REVEALS VERIFIED" : "REVEAL CHECK FAILED"}{" "}
+							· you <b>0x{result.roots.mine.slice(0, 8)}</b> · Nova{" "}
+							<b>0x{result.roots.bot.slice(0, 8)}</b>
+						</div>
+						<button
+							className="btn"
+							onClick={() => {
+								setGame((x) => x + 1)
+								setScreen("battle")
+							}}
+						>
+							Rematch · same fleet
+						</button>
+						<button className="btn ghost" onClick={() => go(mode, false)}>
+							New fleet
+						</button>
+						<button className="btn ghost" onClick={() => setScreen("home")}>
+							Home
+						</button>
+					</div>
+				)}
+
+				<div className="foot">
+					Local practice · real SHA-256 Merkle commitments verified in your
+					browser · on-chain game contract live on Stellar testnet
+				</div>
+			</div>
+		</div>
+	)
+}

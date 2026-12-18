@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "description": "Orbit Duel art config. Set image URLs here to swap art without touching game code. null = built-in vector/CSS art.",
+  "water": {
+    "image": null
+  },
+  "ships": {
+    "3": {
+      "image": null
+    },
+    "2": {
+      "image": null
+    }
+  },
+  "effects": {
+    "explosion": {
+      "image": null
+    },
+    "splash": {
+      "image": null
+    }
+  }
+}
