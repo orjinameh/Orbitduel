@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Duel</title>
+<meta name="claude:search" content="Orbit Duel is a mobile-first naval battle game prototype on an isometric ocean board. You drag and drop your ships onto the grid, then fire shells at Commander Nova, an AI opponent with a wallet and a trash-talk feed. Hits explode and burn, misses splash, and every shot shows a simulated proof badge. Similar to Battleship War. Proofs and payments are simulated.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#d6f2e4;--phos:#5cffb1;--amber:#ffb454;--hit:#ff5a47;--hud:rgba(3,20,17,.8);--line:#1f5a46;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:400 14px/1.45 'IBM Plex Mono',ui-monospace,Menlo,monospace;background:radial-gradient(circle at 108% -6%,#7a7e84 0 15%,#53575d 15.5% 19%,transparent 19.5%),radial-gradient(circle at -12% 104%,#6d7177 0 14%,#4c5056 14.5% 18%,transparent 18.5%),linear-gradient(180deg,#106ea8,#0a5183 60%,#083c66) fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(115deg,rgba(255,255,255,.055) 0 2px,transparent 2px 28px);animation:sea 9s linear infinite}
+@keyframes sea{to{background-position:280px 0}}
+.app{position:relative;max-width:460px;margin:0 auto;padding:14px 14px 26px;min-height:100svh;display:flex;flex-direction:column;gap:10px}
+.disp,h1,h2{font-family:'Chakra Petch',system-ui,sans-serif;letter-spacing:.06em;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{border:1px solid var(--line);background:var(--hud);border-radius:99px;padding:4px 11px;font-size:12px;color:#9cc9b8;white-space:nowrap;color-scheme:dark}
+.pill b{color:var(--phos);font-weight:500}
+.pill.flash{animation:fl .9s}
+@keyframes fl{30%{border-color:var(--phos);box-shadow:0 0 14px var(--phos)}}
+.btn{font:700 15px 'Chakra Petch',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--phos);background:var(--phos);color:#04140e;padding:13px 16px;border-radius:8px;cursor:pointer;width:100%}
+.btn.ghost{background:var(--hud);color:var(--phos)}
+.btn:disabled{opacity:.35}
+.card{border:1px solid var(--line);background:var(--hud);border-radius:12px;padding:14px}
+.row{display:grid;gap:8px}
+.lbl{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#cfeee2;text-shadow:0 1px 3px #000}
+.hero h1{font-size:60px;line-height:.92;font-weight:700;text-shadow:0 3px 12px rgba(0,0,0,.45)}
+.hero h1 span{color:var(--phos)}
+.hero p{margin:10px 0 0;color:#e2f6ee;text-shadow:0 1px 4px #000}
+.nova{display:grid;grid-template-columns:54px 1fr;gap:12px;align-items:center}
+.av{width:54px;height:54px;border-radius:50%;border:2px solid var(--amber);display:grid;place-items:center;font:700 24px 'Chakra Petch',sans-serif;color:var(--amber)}
+.stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.on{color:var(--phos);font-size:11px}
+/* iso board */
+.iso{--s:min(62vw,268px);perspective:1100px;height:calc(var(--s)*.86);display:flex;justify-content:center;align-items:center;margin:4px 0}
+.iso.sm{--s:min(42vw,180px)}
+.plane{--cs:calc(var(--s)/6);position:relative;width:var(--s);height:var(--s);display:grid;grid-template-columns:repeat(6,1fr);transform:rotateX(58deg) rotateZ(-45deg);transform-style:preserve-3d;background:linear-gradient(135deg,#1b88c4,#0f68a0);box-shadow:5px 5px 0 #0a3a5e,0 0 0 2px rgba(205,240,255,.75),12px 16px 26px rgba(0,20,40,.5)}
+.plane.hot{box-shadow:5px 5px 0 #0a3a5e,0 0 0 2px var(--phos),0 0 32px rgba(92,255,177,.55)}
+.cell{position:relative;border:1px solid rgba(205,238,255,.42);transform-style:preserve-3d}
+.plane.hot .cell:hover{background:rgba(92,255,177,.32)}
+.cell.pg{background:rgba(92,255,177,.5)}.cell.pb{background:rgba(255,90,71,.55)}
+.dot{position:absolute;inset:40%;border-radius:50%;background:rgba(255,255,255,.75)}
+.lay{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+.ship{position:absolute;transform-style:preserve-3d;animation:sail 1s cubic-bezier(.2,.75,.25,1) both}
+@keyframes sail{from{transform:translate(calc(var(--dx)*var(--cs)),calc(var(--dy)*var(--cs)))}}
+.lyr{position:absolute;left:0;top:0;transform-origin:0 0}
+.lyr svg{display:block;filter:drop-shadow(0 0 2px rgba(0,25,50,.75))}
+.sunk .lyr svg{filter:brightness(.36) drop-shadow(0 0 2px #000)}
+/* effects (billboards stand upright on the plane) */
+.bb{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotateZ(45deg) rotateX(-58deg);pointer-events:none}
+.fire{position:absolute;bottom:0;left:-19px;width:38px;height:52px;border-radius:50% 50% 45% 45%/72% 72% 28% 28%;background:radial-gradient(ellipse at 50% 80%,#fff7b8 0 14%,#ffb62e 36%,#ff4a14 62%,transparent 74%);transform-origin:50% 100%;animation:flick .45s ease-in-out infinite alternate}
+@keyframes flick{from{transform:scale(1,.88) rotate(-4deg)}to{transform:scale(.88,1.12) rotate(4deg)}}
+.smoke{position:absolute;bottom:24px;left:-9px;width:18px;height:18px;border-radius:50%;background:rgba(35,35,38,.6);filter:blur(4px);animation:smoke 2.2s ease-out infinite}
+@keyframes smoke{from{transform:translateY(0) scale(.6);opacity:.8}to{transform:translateY(-56px) scale(2.2);opacity:0}}
+.boom{position:absolute;bottom:-26px;left:-48px;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,#fff 0 12%,#ffe066 28%,#ff7a1c 52%,rgba(255,60,10,.0) 70%);animation:boom .75s ease-out forwards}
+@keyframes boom{0%{transform:scale(.1);opacity:1}55%{transform:scale(1.5);opacity:1}100%{transform:scale(2.2);opacity:0}}
+.ring{position:absolute;inset:18%;border:2px solid #fff;border-radius:50%;animation:ring 1s ease-out forwards}
+@keyframes ring{to{transform:scale(2.6);opacity:0}}
+.col{position:absolute;bottom:0;left:-8px;width:16px;height:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(#fff,#bfe6ff);transform-origin:50% 100%;animation:col .8s ease-out forwards}
+@keyframes col{0%{transform:scaleY(.05)}35%{transform:scaleY(1)}100%{transform:scaleY(0);opacity:0}}
+.shot{position:fixed;left:0;top:0;z-index:50;pointer-events:none;animation:fx .78s linear forwards}
+@keyframes fx{from{transform:translate(calc(var(--x0) - 6px),calc(var(--y0) - 6px))}to{transform:translate(calc(var(--x1) - 6px),calc(var(--y1) - 6px))}}
+.shot i{display:block;width:12px;height:12px;border-radius:50%;background:#fff4b8;box-shadow:0 0 10px 4px #ff9c2a,0 0 26px 9px rgba(255,120,20,.5);animation:arc .78s ease-in-out forwards}
+@keyframes arc{0%{transform:translateY(0) scale(.6)}50%{transform:translateY(-120px) scale(1.3)}100%{transform:translateY(0) scale(.8)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* hud */
+.proof{display:flex;align-items:center;gap:10px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--hud);font-size:12px}
+.radar{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--phos);background:conic-gradient(from 0deg,transparent 0 250deg,rgba(92,255,177,.75) 360deg);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ok{color:var(--phos)}
+.feed{font-size:12px;display:grid;gap:2px;min-height:56px;background:var(--hud);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.feed p{margin:0;color:#8fb8a8}.feed p:last-child{color:var(--ink)}
+.feed em{font-style:normal;color:var(--amber);margin-right:6px}
+.fleets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.flt{--c:#5cffb1;border:1px solid var(--c);border-radius:8px;padding:6px 8px;background:var(--hud);display:grid;gap:4px;justify-items:start}
+.flt .t{font-size:10px;letter-spacing:.14em;color:var(--c)}
+.fi{height:14px}.fi.x{opacity:.25}
+.fi path,.fi rect,.fi circle{fill:var(--c)!important;stroke:none!important}
+.dock{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{border:1px solid var(--line);background:var(--hud);border-radius:10px;padding:8px 6px;display:grid;gap:4px;justify-items:center;font-size:11px;touch-action:none;user-select:none;cursor:grab}
+.tile.done{opacity:.4}
+.pv{position:relative;height:28px}
+.gl{position:absolute;inset:0}
+.dragghost{position:fixed;z-index:60;pointer-events:none}
+.big{font-size:54px;font-weight:700;line-height:1}
+.foot{margin-top:auto;text-align:center;font-size:11px;color:#cfeee2;text-shadow:0 1px 3px #000}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+const {useState,useRef,useEffect,useMemo}=React,h=htm.bind(React.createElement);
+const N=6,FLEET=[3,2,2],NAMES=['Cruiser','Destroyer','Submarine'],sleep=ms=>new Promise(r=>setTimeout(r,ms)),rnd=n=>Math.floor(Math.random()*n);
+const hex=n=>[...Array(n)].map(()=>rnd(16).toString(16)).join('');
+const cells=s=>[...Array(s.len)].map((_,k)=>s.v?(s.y+k)*N+s.x:s.y*N+s.x+k);
+const gridOf=a=>{const g=Array(36).fill(-1);a.forEach((s,i)=>s.x>=0&&cells(s).forEach(c=>g[c]=i));return g};
+const dead=(s,sh)=>cells(s).every(c=>sh[c]===2),hits=s=>s.filter(v=>v===2).length;
+const blank=()=>FLEET.map((len,t)=>({t,len,x:-1,y:-1,v:0}));
+function auto(){for(;;){const a=blank(),o=new Set();let ok=true;
+ a.forEach(s=>{if(!ok)return;for(let k=0;k<80;k++){s.v=rnd(2);s.x=rnd(s.v?N:N-s.len+1);s.y=rnd(s.v?N-s.len+1:N);const c=cells(s);if(!c.some(q=>o.has(q))){c.forEach(q=>o.add(q));return}}ok=false});
+ if(ok)return a}}
+let ac;const ctx=()=>ac=ac||new(window.AudioContext||window.webkitAudioContext)();
+const beep=(f,d,type='square',v=.05)=>{if(window.__mute)return;try{const c=ctx(),o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}};
+const boom=()=>{if(window.__mute)return;try{const c=ctx(),n=c.sampleRate*.45,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=.3;s.connect(g);g.connect(c.destination);s.start()}catch(e){}};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const LINES={hit:["Direct hit. You’re predictable.","That one hurt. Noted.","Lucky. Do it again."],miss:["Empty ocean. Beautiful.","Water. Just water.","You’re guessing, aren’t you?"],sunk:["You sank my ship. I’ll remember that.","One down. Don’t celebrate."],nhit:["Contact. Your hull is burning.","Found you.","Computing the rest of your fleet."],nmiss:["Missed. Recalibrating.","Close. Very close."],nsunk:["Sunk. Gravity wins."],win:["Fair fight. Rematch?"],lose:["The proof says I win."]};
+const say=k=>LINES[k][rnd(LINES[k].length)];
+
+function Art({t,len,top}){const W=len*100,B=W-8;
+ const hull=t===2?`M12 50Q12 27 50 27H${W-50}Q${B} 27 ${B} 50Q${B} 73 ${W-50} 73H50Q12 73 12 50Z`:`M10 50Q10 20 40 16H${W-80}Q${B} 28 ${B+2} 50Q${B} 72 ${W-80} 84H40Q10 80 10 50Z`;
+ return h`<svg viewBox=${'0 0 '+W+' 100'} width="100%" height="100%" preserveAspectRatio="none">${top?
+  (t===2?h`<g><rect x=${W*.42} y="37" width=${W*.2} height="26" rx="9" fill="#38566a" stroke="#0b1a24" stroke-width="3"/><rect x=${W*.5} y="22" width="7" height="18" fill="#0b1a24"/></g>`
+   :h`<g><rect x=${W*.52} y="30" width=${W*.2} height="40" rx="6" fill="#dde3e7" stroke="#394249" stroke-width="3"/><rect x=${W*.58} y="40" width=${W*.08} height="20" fill="#6f7c85"/><circle cx=${W*.26} cy="50" r="15" fill="#707a82" stroke="#2f363c" stroke-width="3"/><rect x=${W*.26} y="46" width="42" height="8" fill="#2f363c"/>${len>2?h`<circle cx=${W*.82} cy="50" r="12" fill="#707a82" stroke="#2f363c" stroke-width="3"/>`:null}</g>`)
+  :h`<g><path d=${hull} fill=${t===2?'#2e4656':'#8d979f'} stroke=${t===2?'#0b1a24':'#363e44'} stroke-width="4"/>${t===2?null:h`<rect x="40" y="33" width=${W-120} height="34" rx="10" fill="#aab3ba"/>`}</g>`}</svg>`}
+
+function Ship({s,sunk}){const v=s.v,L=s.len;
+ const box={left:`calc(var(--cs)*${s.x})`,top:`calc(var(--cs)*${s.y})`,width:`calc(var(--cs)*${v?1:L})`,height:`calc(var(--cs)*${v?L:1})`,'--dx':v?0:-3,'--dy':v?-3:0};
+ const lyr=z=>({width:`calc(var(--cs)*${L})`,height:'var(--cs)',transform:`translateZ(${z}px)`+(v?' translateX(var(--cs)) rotate(90deg)':'')});
+ return h`<div class=${'ship'+(sunk?' sunk':'')} style=${box}><div class="lyr" style=${lyr(3)}><${Art} t=${s.t} len=${L}/></div><div class="lyr" style=${lyr(11)}><${Art} t=${s.t} len=${L} top=${1}/></div></div>`}
+
+function Iso({id,ships,sh,reveal,hot,small,on,last,pv,set,down,lift}){const g=gridOf(ships);
+ return h`<div class=${'iso'+(small?' sm':'')}><div class=${'plane'+(hot?' hot':'')} data-p=${id} style=${set?{touchAction:'none'}:null}>
+  ${[...Array(36)].map((_,i)=>{const st=sh?sh[i]:0,nw=last&&last.i===i;
+   return h`<div key=${i} class=${'cell'+(pv&&pv.cs.includes(i)?(pv.ok?' pg':' pb'):'')} data-b=${id} data-i=${i} onPointerDown=${e=>down&&down(e,i,g[i])} onClick=${()=>on&&on(i)}>
+    ${st===1&&h`<i class="dot"/>`}${st===1&&nw&&h`<i key=${last.n} class="ring"/>`}${st===1&&nw&&h`<b key=${'c'+last.n} class="bb"><i class="col"/></b>`}
+    ${st===2&&h`<b class="bb"><i class="fire"/><i class="smoke"/>${nw&&h`<i key=${last.n} class="boom"/>`}</b>`}</div>`})}
+  <div class="lay">${ships.map((s,i)=>{const sk=sh?dead(s,sh):false;return s.x>=0&&i!==lift&&(!reveal||sk)&&h`<${Ship} key=${i+'.'+s.x+'.'+s.y+'.'+s.v} s=${s} sunk=${sk}/>`})}</div></div></div>`}
+
+const Fleet=({ships,sh,c,name})=>h`<div class="flt" style=${{'--c':c}}><span class="t">${name}</span>${ships.map((s,i)=>h`<div key=${i} class=${'fi'+(sh&&dead(s,sh)?' x':'')} style=${{width:s.len*22}}><${Art} t=${s.t} len=${s.len}/></div>`)}</div>`;
+
+function Setup({ships,setShips,onGo}){
+ const[drag,setDrag]=useState(null),[ptr,setPtr]=useState({x:0,y:0}),[pv,setPv]=useState(null),[lift,setLift]=useState(-1),[moved,setMoved]=useState(false);
+ const D=useRef(null);
+ const occ=(a,k)=>{const o=new Set();a.forEach((s,i)=>i!==k&&s.x>=0&&cells(s).forEach(c=>o.add(c)));return o};
+ const at=(x,y)=>{const e=document.elementsFromPoint(x,y).find(e=>e.dataset&&e.dataset.b==='p'&&e.dataset.i);return e?+e.dataset.i:-1};
+ const spot=(id,c,v,a)=>{const s=a[id];const x=Math.min(c%N,v?N-1:N-s.len),y=Math.min(Math.floor(c/N),v?N-s.len:N-1),cs=cells({...s,x,y,v}),o=occ(a,id);return{x,y,v,cs,ok:!cs.some(k=>o.has(k))}};
+ const put=(id,p)=>{setShips(a=>a.map((s,i)=>i===id?{...s,x:p.x,y:p.y,v:p.v}:s));beep(300,.1,'triangle',.08)};
+ const rot=id=>{const s=ships[id],v=s.v?0:1;if(s.x<0){setShips(a=>a.map((q,i)=>i===id?{...q,v}:q));return}const p=spot(id,s.y*N+s.x,v,ships);p.ok?put(id,p):beep(150,.15)};
+ const start=(e,id)=>{D.current={id,sx:e.clientX,sy:e.clientY,moved:false,orig:{...ships[id]}};setDrag(id);setPtr({x:e.clientX,y:e.clientY})};
+ useEffect(()=>{if(drag==null)return;
+  const mv=e=>{const d=D.current;if(!d)return;if(!d.moved&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>8){d.moved=true;setLift(d.id);setMoved(true)}
+   setPtr({x:e.clientX,y:e.clientY});if(d.moved){const c=at(e.clientX,e.clientY);setPv(c<0?null:spot(d.id,c,d.orig.v,ships))}};
+  const up=e=>{const d=D.current;D.current=null;setDrag(null);setPv(null);setLift(-1);setMoved(false);if(!d)return;
+   if(!d.moved){rot(d.id);return}const c=at(e.clientX,e.clientY);if(c<0)return;const p=spot(d.id,c,d.orig.v,ships);if(p.ok)put(d.id,p)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  return()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)}},[drag,ships]);
+ const ready=ships.every(s=>s.x>=0);
+ return h`<h2 style=${{fontSize:26,textShadow:'0 2px 8px #000'}}>Deploy your fleet</h2>
+  <p style=${{margin:0,color:'#e2f6ee',textShadow:'0 1px 4px #000'}}>Drag each ship onto the water. Tap a ship to rotate it. Your layout stays on your device; only a commitment and a validity proof go on-chain.</p>
+  <${Iso} id="p" ships=${ships} set=${true} pv=${pv} lift=${lift} down=${(e,i,o)=>o>=0&&start(e,o)}/>
+  <div class="dock">${ships.map((s,i)=>h`<div key=${i} class=${'tile'+(s.x>=0?' done':'')} onPointerDown=${e=>s.x<0&&start(e,i)}>
+   <div class="pv" style=${{width:s.len*26}}><div class="gl"><${Art} t=${s.t} len=${s.len}/></div><div class="gl"><${Art} t=${s.t} len=${s.len} top=${1}/></div></div>
+   <span>${NAMES[i]} · ${s.len} ${s.x>=0?'✓':(s.v?'↕':'↔')}</span></div>`)}</div>
+  <div class="row"><button class="btn ghost" onClick=${()=>setShips(auto())}>Auto-deploy</button><button class="btn" disabled=${!ready} onClick=${onGo}>Commit & fight</button></div>
+  ${moved&&drag!=null&&h`<div class="dragghost" style=${{left:ptr.x,top:ptr.y-34,width:ships[drag].len*50,height:50,transform:'translate(-50%,-50%)'+(ships[drag].v?' rotate(90deg)':'')}}><div class="gl"><${Art} t=${ships[drag].t} len=${ships[drag].len}/></div><div class="gl"><${Art} t=${ships[drag].t} len=${ships[drag].len} top=${1}/></div></div>`}`}
+
+function Battle({mine,mode,end}){
+ const[bot]=useState(auto),[mS,setM]=useState(Array(36).fill(0)),[tS,setT]=useState(Array(36).fill(0)),[turn,setTurn]=useState('me'),[proof,setProof]=useState(null),
+  [feed,setFeed]=useState([{w:'NOVA',t:'Board committed. Proof accepted. Your move.'}]),[last,setLast]=useState({}),[shake,setShake]=useState(0),[shot,setShot]=useState(null);
+ const R=useRef({m:Array(36).fill(0),t:Array(36).fill(0),q:[],busy:false,done:false,n:0});
+ const botG=useMemo(()=>gridOf(bot),[bot]);
+ const talk=(w,t)=>setFeed(f=>[...f.slice(-2),{w,t}]);
+ const mark=(a,i,v)=>{const b=[...a];b[i]=v;return b};
+ const settle=async()=>{setProof({ok:'0x'+hex(10)});await sleep(450);setProof(null)};
+ const ctr=sel=>{const e=document.querySelector(sel);if(!e)return{x:200,y:300};const b=e.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}};
+ const fly=async(fb,tb,i)=>{const a=ctr(`.plane[data-p="${fb}"]`),b=ctr(`[data-b="${tb}"][data-i="${i}"]`);R.current.n++;setShot({k:R.current.n,x0:a.x,y0:a.y,x1:b.x,y1:b.y});beep(95,.35,'sawtooth',.05);await sleep(780);setShot(null)};
+ async function fire(i){const r=R.current;if(r.busy||r.done||r.t[i]||turn!=='me')return;r.busy=true;
+  setProof({t:'Nova is proving the result'});await fly('m','e',i);
+  const si=botG[i],hit=si>=0;r.t=mark(r.t,i,hit?2:1);r.n++;setT(r.t);setLast(l=>({...l,e:{i,n:r.n}}));
+  const sk=hit&&dead(bot[si],r.t);if(hit){boom();buzz(40)}else beep(540,.14,'sine',.06);
+  await settle();talk('NOVA',say(sk?'sunk':hit?'hit':'miss'));
+  if(hits(r.t)===7){r.done=true;talk('NOVA',say('win'));await sleep(1100);end(true);return}
+  setTurn('bot');await sleep(500);await botMove()}
+ async function botMove(){const r=R.current,myG=gridOf(mine);let i=-1;
+  while(r.q.length){const c=r.q.pop();if(!r.m[c]){i=c;break}}
+  if(i<0){const free=[...r.m.keys()].filter(c=>!r.m[c]),par=free.filter(c=>(c%N+Math.floor(c/N))%2===0),pool=par.length?par:free;i=pool[rnd(pool.length)]}
+  setProof({t:'Your device is proving the reply'});await fly('e','m',i);
+  const si=myG[i],hit=si>=0;r.m=mark(r.m,i,hit?2:1);r.n++;setM(r.m);setLast(l=>({...l,m:{i,n:r.n}}));
+  if(hit){const x=i%N,y=Math.floor(i/N);[[x+1,y],[x-1,y],[x,y+1],[x,y-1]].forEach(([a,b])=>{if(a>=0&&a<N&&b>=0&&b<N)r.q.push(b*N+a)})}
+  const sk=hit&&dead(mine[si],r.m);if(sk)r.q=[];
+  if(hit){setShake(s=>s+1);boom();buzz([60,40,60])}else beep(420,.1,'sine',.05);
+  await settle();talk('NOVA',say(sk?'nsunk':hit?'nhit':'nmiss'));
+  if(hits(r.m)===7){r.done=true;talk('NOVA',say('lose'));await sleep(1100);end(false);return}
+  setTurn('me');r.busy=false}
+ return h`<div style=${{display:'grid',gap:10}}>
+  <div class="fleets"><${Fleet} ships=${mine} sh=${mS} c="#5cffb1" name="Your fleet"/><${Fleet} ships=${bot} sh=${tS} c="#ff6a55" name="Enemy fleet"/></div>
+  <div class="lbl"><span>vs Commander Nova</span><span>${mode==='practice'?'practice · free':'pot 1.00 USDC · escrow'}</span></div>
+  <div class="proof">${proof?(proof.ok?h`<span class="ok">✓ PROVEN FAIR ${proof.ok}…</span>`:h`<div class="radar"></div><span>${proof.t}…</span>`):h`<span style=${{color:'#8fb8a8'}}>${turn==='me'?'Your move. Tap enemy waters to fire.':'Nova is lining up a shot.'}</span>`}</div>
+  <${Iso} id="e" ships=${bot} sh=${tS} reveal=${true} hot=${turn==='me'&&!proof} on=${fire} last=${last.e}/>
+  <div class="feed">${feed.map((f,i)=>h`<p key=${i}><em>${f.w}</em>${f.t}</p>`)}</div>
+  <div class="lbl"><span>Your waters</span><span>${hits(mS)}/7 taken</span></div>
+  <div key=${shake} style=${{animation:shake?'shake .4s':'none'}}><${Iso} id="m" ships=${mine} sh=${mS} small=${true} last=${last.m}/></div>
+  ${shot&&h`<div key=${shot.k} class="shot" style=${{'--x0':shot.x0+'px','--y0':shot.y0+'px','--x1':shot.x1+'px','--y1':shot.y1+'px'}}><i></i></div>`}</div>`}
+
+function App(){
+ const[scr,setScr]=useState('home'),[mode,setMode]=useState('practice'),[ships,setShips]=useState(blank),[won,setWon]=useState(null),[bal,setBal]=useState(214.5),[mute,setMute]=useState(false),[fl,setFl]=useState(0),[game,setGame]=useState(0);
+ const demo=useMemo(()=>{const a=auto(),g=gridOf(a),sh=Array(36).fill(0);sh[cells(a[0])[0]]=2;sh[cells(a[1])[1]]=2;let k=0;g.forEach((v,i)=>{if(v<0&&k<5&&(i*7)%5===1){sh[i]=1;k++}});return{a,sh}},[]);
+ window.__mute=mute;
+ const go=(m,quick)=>{setMode(m);setShips(quick?auto():blank());setGame(x=>x+1);setScr(quick?'battle':'setup')};
+ const end=w=>{if(mode!=='practice'){setBal(b=>b+(w?-.5:.5));setFl(f=>f+1)}setWon(w);setScr('result')};
+ const paid=mode!=='practice';
+ return h`<div class="app">
+  <div class="top"><b class="disp" style=${{cursor:'pointer',textShadow:'0 2px 6px #000'}} onClick=${()=>setScr('home')}>ORBIT<span style=${{color:'var(--phos)'}}>DUEL</span></b>
+   <span><span key=${fl} class=${'pill'+(fl?' flash':'')}>NOVA WALLET <b>${bal.toFixed(2)} USDC</b></span> <button class="pill" style=${{cursor:'pointer'}} onClick=${()=>setMute(!mute)} aria-label="toggle sound">${mute?'🔇':'🔊'}</button></span></div>
+  ${scr==='home'&&h`<div class="hero"><h1>ORBIT<br/><span>DUEL</span></h1><p>Naval battle where every shot is proven fair on Stellar.</p></div>
+   <${Iso} id="h" ships=${demo.a} sh=${demo.sh}/>
+   <div class="card nova"><div class="av">N</div><div><h2 style=${{fontSize:20}}>Commander Nova</h2><div class="on">● ONLINE · AI AGENT WITH ITS OWN WALLET</div>
+    <div class="stats"><span class="pill">WIN RATE <b>68%</b></span><span class="pill">ENTRY <b>0.50 USDC</b></span><span class="pill">x402</span></div></div></div>
+   <div class="row"><button class="btn" onClick=${()=>go('nova')}>Play Nova · 0.50 USDC</button><button class="btn ghost" onClick=${()=>go('practice')}>Practice · free</button><button class="btn ghost" onClick=${()=>go('nova',true)}>Judge mode · one tap</button></div>`}
+  ${scr==='setup'&&h`<${Setup} key=${game} ships=${ships} setShips=${setShips} onGo=${()=>setScr('battle')}/>`}
+  ${scr==='battle'&&h`<${Battle} key=${game} mine=${ships} mode=${mode} end=${end}/>`}
+  ${scr==='result'&&h`<div class="card" style=${{textAlign:'center',display:'grid',gap:10,padding:26}}>
+   <div class="big disp" style=${{color:won?'var(--phos)':'var(--hit)'}}>${won?'VICTORY':'SUNK'}</div>
+   <div>${won?'Every move verified. Enemy fleet on the seabed.':'Nova’s proofs checked out. Fair loss.'}</div>
+   ${paid&&h`<div class="pill" style=${{justifySelf:'center'}}>${won?'+1.00 USDC':'−0.50 USDC'} · tx <b>0x${hex(8)}…</b> (simulated)</div>`}
+   <button class="btn" onClick=${()=>go(mode,false)}>Rematch</button><button class="btn ghost" onClick=${()=>setScr('home')}>Home</button></div>`}
+  <div class="foot">Prototype UI · proofs, escrow and wallets are simulated</div></div>`}
+ReactDOM.createRoot(document.getElementById('root')).render(h`<${App}/>`);
+</script>
+</body>
+</html>
