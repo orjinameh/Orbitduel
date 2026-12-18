@@ -1,70 +1,76 @@
 # REAL vs MOCKED
 
-Status: REAL (works on Stellar, proof attached), PARTIAL (works with caveats, explained), MOCKED (simulated), CUT (attempted or planned, not shipped).
+Status: REAL (works on Stellar / in browser, proof attached), PARTIAL (works with caveats, explained), MOCKED (simulated), CUT (attempted or planned, not shipped).
 
-This file records STEP 0 (setup/API verification) and STEP 1 (Spike A: on-chain proof verification; Spike B: browser proving) only. The game itself has not been built yet.
+**Headline wording:** Orbit Duel is **provably fair: commitments verified on Stellar**. Tier 1 uses SHA-256 Merkle board commitments + shot openings + full reveal at game end. **No zero-knowledge proof is used in the game.** See "Noir/UltraHonk spike (archived)" below.
 
 | Feature | Status | Proof (contract ID / tx hash / link) | Notes |
 |---|---|---|---|
-| Board-validity ZK proof | CUT (not built yet) | — | Circuit 1 from `docs/ZK.md` was not part of STEP 1. Only the shot-response circuit exists. |
-| Shot-response ZK proof | PARTIAL | Testnet tx `162c8592798af0f679eb2fc910dc7deb08a3efbf2c0941af39e8c798d9ffb57f` (browser-generated proof accepted) | Circuit proves `commitment == Poseidon2(board || salt)`, `board[y*6+x] == result`, grid bounds, bit constraints. **NOT ZK**: the only deployable Noir verifier supports `UltraKeccakFlavor` (non-zero-knowledge, no witness hiding). A proof leaks witness-dependent protocol messages, so it must not be used for hidden boards as-is. See caveat below. |
-| On-chain proof verification | REAL | Contract `CDEE57RHTDMYD6GJBXJ7YIMOYABC43MVVFZWXCY5VUGLSPDHWI3NV22B`; deploy tx `0bc13414d92a4badc7d67d5b1513a8919e9f2b3bc21cb9cb20adeb17dfd0a1e3`; valid proof tx `e1ae2b6bd23293341e29259bc8291ce55d0193d73b2efb141bbefd07f69f1a60` → `true` | Minimal `proof_gate` contract wrapping vendored Nethermind `ultrahonk-soroban-verifier` v0.1.1 (UltraHonk, BN254, non-ZK UltraKeccak). VK fixed at deploy time in instance storage. |
-| On-chain rejection of bad proof | REAL | Tampered proof (1 byte flipped) tx `656a6b35d1ee7548b878ce0f5d53ada1f91516f10bd7a7191fb4263b2059ecbb` → `false`; false claim (public result 1→0 with valid proof) tx `940297d09c05081f137e9608e12d46ec876e19718331442e222753efbec9c4d7` → `false` | Uses `is_valid(...) -> bool` so rejected proofs still land as successful testnet transactions. |
-| Browser proving | REAL | Browser-generated proof accepted on testnet: tx `162c8592798af0f679eb2fc910dc7deb08a3efbf2c0941af39e8c798d9ffb57f` → `true`; JS/noir_js proof: tx `3408d774d9c02996af5c3ae3675b4d9dd2c5cd6202ecf58f9239478a6faecab9` → `true` | `noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0` in a Web Worker (`app/spike.html`). Proves a 36-cell board shot response in ~1.4–2.3 s on desktop-class headless Chromium. Not yet measured on a real phone. |
-| Escrow + payout (USDC) | CUT (not built yet) | — | Tier 1, STEP 2+. |
-| Passkey smart account | CUT (not built yet) | — | Researched only: Smart Account Kit requires `@stellar/stellar-sdk@^17.4.0`, Node >=22.12; integration software is unaudited. |
-| Delegated session key | CUT (not built yet) | — | — |
-| AI agent opponent | CUT (not built yet) | — | — |
-| x402 / MPP agent entry | CUT (not built yet) | — | Researched only: `@x402/stellar`, `@stellar/mpp`; facilitators `https://channels.openzeppelin.com/x402/testnet` and `https://x402.org/facilitator`; Stellar CLI has no x402 command. |
-| Multi-asset stakes | CUT (not built yet) | — | — |
-| Oracle local-currency display | CUT (not built yet) | — | — |
-| Judge Mode | CUT (not built yet) | — | — |
-| RISC Zero whole-match proof | CUT (not built yet) | — | Alternative verifier `NethermindEth/stellar-risc0-verifier` (Groth16 BN254) exists but is explicitly unaudited; not chosen for Spike A. |
-| Other tracks attempted | — | — | — |
+| Soroban `game` contract (escrow, commit, fire, respond, reveal, timeout, payout) | REAL | Testnet contract `CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2`; deploy tx `6e1dfb9c9300a74bc9f271264a3a45049ed38944a0cf623e275904c96fbca199` | `contracts/game/src/lib.rs`, `soroban-sdk = 30.0.0`. Wasm 14,083 bytes. |
+| Full staked match on testnet (native XLM SAC, 1 XLM each, match #2) | REAL | `deployments/testnet-match-2.json`: create `78036b585198959a1626fbb858c1b035808e7b43ac6c04b2553cee0e733e6b22`, join `b20468a51da85d60795de667d01755236aa6bdec550a761fb72105da72f3a37c`, commit A `6add95fab41cb90d1d302a484372ef9b1e5c71e87d6fa58d447b62f1ae20fb7c`, commit B `0b8437780a7d7148227a9a534d89b1597c173b62d2f6dcfc6bfaa79dd9898b0c`, fire `8b967cebeeb309863ae459752881b8817a84b41aa96985d183d5f4e54aa188be`, respond `9c47643d1f1956bd2dccdcd356c5931db08c83b176371d2bd01ae0e42ecdf1eb`, reveal A `64a217280b53786a85be0c3faa3259611fced44c87f7e35e370c1486819083d3`, reveal B `5ef9bfdd6943abe7b190ad405a14ca3437e4c65f8e38a27a75980eedebbd00fe` | All 32 txs in `deployments/testnet-match-2.json`. Final on-chain state: phase `Finished`, winner player A, both reveals accepted, pot paid. Uses native XLM SAC (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`) because it is immediately available on testnet. |
+| Merkle commitment/open scheme (36 cells padded to 64 leaves, SHA-256) | REAL | `contracts/game/src/lib.rs` + `scripts/lib/board.mjs`; commitment roots `00d668e8…26a8` (A) and `df808071…c130` (B) accepted on testnet | Leaf = `sha256(byte(cell_bit) || salt[32])`; node = `sha256(left||right)`; path 6×32 = 192 bytes. `respond` panics on any mismatch. |
+| Cheating-path tests (bad salt/bit/path, wrong actor, out-of-turn, out-of-bounds, duplicate fire, illegal fleet reveal, bad commitment reveal, missing commit/fire/respond/reveal timeouts, early timeout, cancel refund) | REAL | `cargo test -p game`: 16 passed, 0 failed | Every path asserts panic or forfeit + payout balances. |
+| Local playable game (practice mode, local bot, real Merkle commitment/opening verification in browser, end reveal) | REAL | `app/src/game/` (see README) | No wallet, no stake, no chain. The UI says "verifying commitment" / "verified locally" — never "on-chain" for local play. |
+| Playable chain match in the browser (passkey/session key + wallet contract calls) | CUT / NOT WIRED | — | The app does not yet send game moves to testnet; testnet match was run by `scripts/testnet-demo.mjs` via Stellar CLI. Not claimed as done. |
+| Passkey smart account + ephemeral session key | SPIKE | See `spikes/passkey/` | Time-boxed spike result recorded below. |
+| x402 / MPP agent entry | SPIKE | See `spikes/x402/` | Time-boxed spike result recorded below. |
+| RISC Zero Groth16 on testnet (stretch) | SPIKE | See `spikes/risc0/` | Unaudited `NethermindEth/stellar-risc0-verifier`; only claim ZK if actually verified on testnet. |
+| AI agent opponent with own wallet | MOCKED in local practice | — | Commander Nova is a local browser bot with persona/trash-talk. No wallet, no server, no x402 entry in the game UI yet. |
+| USDC stake and payout | CUT (not on testnet yet) | — | Contract supports any Stellar asset; testnet demo used native XLM SAC. |
+| Multi-asset stakes, oracle fiat display, spectator/replay page, alternate wallets | CUT (not built yet) | — | — |
+| Judge Mode | PARTIAL | — | One-tap "Judge mode" button starts a free local practice match with no wallet/passkey. No on-chain Judge Mode yet. |
+| Noir/UltraHonk proof verification (archived spike) | REAL (spike, non-ZK) | `spikes/noir-ultrahonk/`; verifier wrapper `CDEE57RHTDMYD6GJBXJ7YIMOYABC43MVVFZWXCY5VUGLSPDHWI3NV22B`; deploy tx `0bc13414d92a4badc7d67d5b1513a8919e9f2b3bc21cb9cb20adeb17dfd0a1e3`; valid proof tx `e1ae2b6bd23293341e29259bc8291ce55d0193d73b2efb141bbefd07f69f1a60` → `true`; tampered proof tx `656a6b35d1ee7548b878ce0f5d53ada1f91516f10bd7a7191fb4263b2059ecbb` → `false`; false claim tx `940297d09c05081f137e9608e12d46ec876e19718331442e222753efbec9c4d7` → `false`; browser proof tx `162c8592798af0f679eb2fc910dc7deb08a3efbf2c0941af39e8c798d9ffb57f` → `true` | **NOT USED FOR HIDDEN DATA.** Only `UltraKeccakFlavor` is implemented — non-ZK, no witness hiding. Kept as evidence under `spikes/`. |
 
-## CRITICAL CAVEAT: the Noir verifier is non-ZK
+## No ZK claim
 
-`NethermindEth/rs-soroban-ultrahonk` (audited by OpenZeppelin, report 2026-09-18) implements **only `UltraKeccakFlavor`** — non-zero-knowledge, non-recursive. `UltraZKFlavor` is not implemented. The verifier README explicitly says:
+We do **not** claim zero-knowledge anywhere. The Noir verifier we tested supports only the non-ZK `UltraKeccakFlavor`. Exact README lines (`spikes/noir-ultrahonk/ultrahonk-soroban-verifier/README.md`):
 
+> **Supported flavor: UltraKeccakFlavor — non-ZK, non-recursive.**
+>
 > It provides **no witness-hiding guarantee**: a proof carries witness-dependent protocol messages, and on-chain wrappers accept the full proof as public transaction input. Do not use it for privacy-sensitive circuits, and do not treat a private circuit input as secret merely because it is not a public input.
+>
+> `UltraZKFlavor` is not implemented.
 
-Orbit Duel's hidden-board premise requires witness hiding. This is an architectural blocker for using this verifier for the hidden board / shot response as designed. See the final STEP 1 report for options (RISC Zero Groth16, finding a ZK-capable Soroban verifier, or changing the privacy/commit-reveal architecture).
+The game therefore uses commitments + openings + end-of-game reveal (`docs/CRYPTO.md`), which are real, auditable and verified on Stellar.
 
-## Spike B timing measurements (real, not mocked)
+## Spike status
 
-Circuit: `circuits/shot_response` (36-cell board, Poseidon2 sponge over 37 fields, 4 public inputs). Proof size 14,592 bytes; VK 1,760 bytes.
+### Noir/UltraHonk spike (archived, real, non-ZK)
+- Circuit: `spikes/noir-ultrahonk/circuit/` (36-cell board, Poseidon2). Proof size 14,592 bytes; VK 1,760 bytes.
+- Browser proving with `noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0` in a Web Worker: ~1.4–2.3 s on desktop-class headless Chromium (not a real phone). Full timing table is preserved in git history commit `0eed8a6`.
+- Verifier contract `CDEE57RHTDMYD6GJBXJ7YIMOYABC43MVVFZWXCY5VUGLSPDHWI3NV22B` works on testnet, non-ZK flavor, **not used for hidden data**.
 
-| Environment | Run | Witness | Prove | Verify | Total |
-|---|---|---:|---:|---:|---:|
-| Node 24.22.2 (desktop container, `threads: 1`) | once | 84.5 ms | 1541 ms | 288 ms | 1914 ms |
-| Headless Chromium 160.0.8195.19 via Playwright, 390×844@3x, 2 cores, no CPU throttle | cold | 143.6 ms | 1754 ms | 297.4 ms | 2195 ms |
-| same | warm | 23.8 ms | 1400.1 ms | 287.4 ms | 1711.3 ms |
-| same, CDP 4× CPU throttle | cold | 177 ms | 2272.6 ms | 343.6 ms | 2793.2 ms |
-| same, CDP 4× CPU throttle | warm | 26.6 ms | 1612 ms | 328.3 ms | 1966.9 ms |
+### Passkey / session key spike
+_Pending — see `spikes/passkey/`._
 
-Notes:
-- Browser: Chrome Headless Shell 160.0.8195.19, Linux x86_64, 2 logical cores, `hardwareConcurrency = 2`, `isMobile: true` viewport 390×844@3x. This is a desktop CPU in a mobile viewport, **not** a real phone.
-- One initial cold debug run took 4911 ms prove because Vite was pre-bundling dependencies on first load; steady-state cold is ~2.2 s unthrottled.
-- All runs returned `verified: true`.
-- `bb.js` runs with `threads: 1`; multi-threading in a browser worker was not tested.
-- Node timings and browser timings were measured with the same circuit and `keccak: true`.
+### x402 spike
+_Pending — see `spikes/x402/`._
+
+### RISC Zero stretch spike
+_Pending — see `spikes/risc0/`._
 
 ## Contract IDs (testnet)
 
 | Contract | ID |
 |---|---|
-| game | not built yet |
-| verifier(s) | `proof_gate`: `CDEE57RHTDMYD6GJBXJ7YIMOYABC43MVVFZWXCY5VUGLSPDHWI3NV22B` (wraps vendored `ultrahonk_soroban_verifier` v0.1.1; VK fixed at deploy) |
+| `game` | `CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2` |
+| native XLM SAC (asset) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
+| `proof_gate` (archived spike, non-ZK) | `CDEE57RHTDMYD6GJBXJ7YIMOYABC43MVVFZWXCY5VUGLSPDHWI3NV22B` |
 
 ## Sample transactions (testnet)
 
+All match #2 tx hashes are in `deployments/testnet-match-2.json`. Quick links: `https://stellar.expert/explorer/testnet/tx/<hash>`.
+
 | Action | Tx hash |
 |---|---|
-| Deploy `proof_gate` with VK | `0bc13414d92a4badc7d67d5b1513a8919e9f2b3bc21cb9cb20adeb17dfd0a1e3` |
-| Valid bb CLI proof → `true` | `e1ae2b6bd23293341e29259bc8291ce55d0193d73b2efb141bbefd07f69f1a60` |
-| Tampered proof (1 byte flipped) → `false` | `656a6b35d1ee7548b878ce0f5d53ada1f91516f10bd7a7191fb4263b2059ecbb` |
-| Valid proof + false public claim (result 1→0) → `false` | `940297d09c05081f137e9608e12d46ec876e19718331442e222753efbec9c4d7` |
-| JS (`noir_js` + `bb.js`) proof → `true` | `3408d774d9c02996af5c3ae3675b4d9dd2c5cd6202ecf58f9239478a6faecab9` |
-| Browser Web Worker proof → `true` | `162c8592798af0f679eb2fc910dc7deb08a3efbf2c0941af39e8c798d9ffb57f` |
-
-Explorer links: prefix with `https://stellar.expert/explorer/testnet/tx/` or `https://stellar.expert/explorer/testnet/contract/`.
+| Deploy `game` wasm | `6e1dfb9c9300a74bc9f271264a3a45049ed38944a0cf623e275904c96fbca199` |
+| Match #2 `create_match` | `78036b585198959a1626fbb858c1b035808e7b43ac6c04b2553cee0e733e6b22` |
+| Match #2 `join_match` | `b20468a51da85d60795de667d01755236aa6bdec550a761fb72105da72f3a37c` |
+| Match #2 `commit_board` A | `6add95fab41cb90d1d302a484372ef9b1e5c71e87d6fa58d447b62f1ae20fb7c` |
+| Match #2 `commit_board` B | `0b8437780a7d7148227a9a534d89b1597c173b62d2f6dcfc6bfaa79dd9898b0c` |
+| Match #2 `fire` A (5,0) | `8b967cebeeb309863ae459752881b8817a84b41aa96985d183d5f4e54aa188be` |
+| Match #2 `respond` B | `9c47643d1f1956bd2dccdcd356c5931db08c83b176371d2bd01ae0e42ecdf1eb` |
+| Match #2 `reveal` A | `64a217280b53786a85be0c3faa3259611fced44c87f7e35e370c1486819083d3` |
+| Match #2 `reveal` B | `5ef9bfdd6943abe7b190ad405a14ca3437e4c65f8e38a27a75980eedebbd00fe` |
+| Archived spike: valid proof → `true` | `e1ae2b6bd23293341e29259bc8291ce55d0193d73b2efb141bbefd07f69f1a60` |
+| Archived spike: tampered proof → `false` | `656a6b35d1ee7548b878ce0f5d53ada1f91516f10bd7a7191fb4263b2059ecbb` |

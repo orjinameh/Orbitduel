@@ -3,12 +3,14 @@
 No calendar on purpose. Move as fast as you can. Do not start a tier while the one above is broken. Every item gets a row in `REAL_VS_MOCKED.md` (real / partial / mocked) with proof.
 Mixtape references are from the hackathon description; check the Resources tab for current versions and testnet availability before each integration.
 
+**Wording rule:** do not claim zero-knowledge anywhere unless a ZK-capable verifier is verified on testnet. Use **"provably fair: commitments verified on Stellar"**.
+
 ## Tier 1 — the core (this alone is a complete submission)
 - [ ] Local playable game with bot (Practice mode), fun and juiced. Accept: a stranger enjoys 3 matches in a row.
-- [ ] Circuits: board-validity + shot-response, proven and verified locally. Accept: tests pass, proving time measured and recorded.
-- [ ] Soroban `game` contract with escrow, full match flow, timeouts. Accept: full-match integration test on testnet with tx hashes.
-- [ ] On-chain verification of proofs via the Noir (or RISC Zero) verifier. Accept: a bad proof is rejected on testnet.
-- [ ] Passkey smart-account login (Smart Account Kit) AND delegated session keys together, from the first playable chain build. Accept: new user plays a full staked match with one passkey tap and zero per-shot prompts. A passkey prompt on every shot kills the game, so this is Tier 1, not Tier 2.
+- [ ] Commitment scheme: 64-leaf SHA-256 Merkle board commitment + shot openings (`docs/CRYPTO.md`), shared by app and contract. Accept: tests pass, leaf/path vectors match between JS and Rust.
+- [ ] Soroban `game` contract with escrow, commit/fire/respond/reveal/timeout/payout. Accept: full-match integration test on testnet with tx hashes (done for testnet match 2; keep updated).
+- [ ] Cheating-path tests: bad opening panics, illegal fleet forfeits, missing reveal/timeout forfeits, wrong turn/duplicate fire rejected. Accept: unit tests + testnet evidence.
+- [ ] Passkey smart-account login (Smart Account Kit) AND delegated session keys together, from the first playable chain build. Accept: new user plays a full staked match with one passkey tap and zero per-shot prompts. Fallback: browser session keypair, clearly labelled.
 - [ ] USDC stake and payout. Accept: payout tx hash in the README.
 - [ ] Deployed live link, `pnpm demo`, Judge Mode, README, `REAL_VS_MOCKED.md`.
 
@@ -22,8 +24,8 @@ Mixtape references are from the hackathon description; check the Resources tab f
 - [ ] README credits and uses Scaffold Stellar, OpenZeppelin Contracts, Stellar Skills, Raven MCP, Stellar CLI agent commands where actually used.
 
 ## Tier 3 — ambitious, only if Tiers 1–2 are 100% locked and bug-free
-Be ruthless here. Tiers 1 and 2 already cover ZK, passkeys/smart accounts, stablecoins, x402/agent wallets, agent tooling (Stellar Skills/Raven MCP/CLI) and oracle quotes. Do not dilute the core. Pick only the Tier 3 items that do not complicate multi-asset escrow (USDC/EURC/PYUSD/USDT0 staying clean is higher value than any single Tier 3 item). Skip Confidential Tokens if it complicates escrow.
-- [ ] RISC Zero whole-match proof / verified-match certificate (second verifier in use).
+Be ruthless here. Tiers 1 and 2 already cover provably-fair commitments, passkeys/smart accounts, stablecoins, x402/agent wallets, agent tooling (Stellar Skills/Raven MCP/CLI) and oracle quotes. Do not dilute the core. Pick only the Tier 3 items that do not complicate multi-asset escrow (USDC/EURC/PYUSD/USDT0 staying clean is higher value than any single Tier 3 item). Skip Confidential Tokens if it complicates escrow.
+- [ ] Stretch: RISC Zero Groth16 receipt verified on testnet (`NethermindEth/stellar-risc0-verifier`). Only claim ZK if this (or another ZK verifier) is actually verified on testnet.
 - [ ] Confidential Tokens for hidden stake amounts, if the library fits.
 - [ ] Idle pot earns yield (Blend v2.1) or swap-on-payout (Curve/Sushi).
 - [ ] Fund a wager cross-chain (CCTP / Axelar / LayerZero).

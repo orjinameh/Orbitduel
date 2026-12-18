@@ -1,0 +1,25 @@
+[workspace]
+members = ["proof_gate", "ultrahonk-soroban-verifier"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "Apache-2.0"
+version = "0.1.0"
+authors = []
+homepage = ""
+repository = ""
+
+[workspace.dependencies]
+soroban-sdk = { version = "=30.0.0", default-features = false }
+ultrahonk_soroban_verifier = { path = "ultrahonk-soroban-verifier", default-features = false }
+
+[profile.release]
+opt-level = "z"
+debug = false
+lto = true
+debug-assertions = false
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
+strip = true

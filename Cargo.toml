@@ -12,7 +12,6 @@ repository = ""
 
 [workspace.dependencies]
 soroban-sdk = { version = "=30.0.0", default-features = false }
-ultrahonk_soroban_verifier = { path = "contracts/ultrahonk-soroban-verifier", default-features = false }
 
 [profile.release]
 opt-level = "z"

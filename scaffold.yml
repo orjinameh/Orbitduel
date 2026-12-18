@@ -14,13 +14,8 @@ networks:
     accounts: [testnet-user]
 
 contracts:
-  proof_gate:
+  game:
     networks:
-      local:
-        type: workspace
-        source: proof_gate # crate package name
-        args:
-          vk_bytes: "@circuits/shot_response/target/vk"
       testnet:
         type: contract
-        source: CDEE57RHTDMYD6GJBXJ7YIMOYABC43MVVFZWXCY5VUGLSPDHWI3NV22B
+        source: CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2

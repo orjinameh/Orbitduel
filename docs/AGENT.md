@@ -1,7 +1,7 @@
 # AGENT.md — AI opponent and x402/MPP
 
 ## Opponent service
-A small server that plays Orbit Duel as a real player with its own keypair/wallet. It places a board, commits, fires, and responds with proofs exactly like a human client (reuse the same client library).
+A small server that plays Orbit Duel as a real player with its own keypair/wallet. It places a board, computes the same Merkle commitment, fires, and responds with Merkle openings exactly like a human client (reuse the same client library).
 
 ## Personas (give them character; this is gameplay)
 - Cautious: hunts in a checkerboard pattern, polite taunts.
