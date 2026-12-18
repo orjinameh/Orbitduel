@@ -1,25 +1,49 @@
 import react from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { defineConfig, loadEnv } from "vite"
 import { nodePolyfills } from "vite-plugin-node-polyfills"
 import wasm from "vite-plugin-wasm"
 import { handleRelayer } from "../server/relayer.mjs"
+import { handleFaucet } from "../server/faucet.mjs"
 
 const relayerMiddleware = (req: any, res: any) => {
 	void handleRelayer(req, res)
+}
+
+const faucetMiddleware = (req: any, res: any) => {
+	void handleFaucet(req, res)
 }
 
 const relayerPlugin = {
 	name: "orbit-duel-relayer",
 	configureServer(server: any) {
 		server.middlewares.use("/api/relayer", relayerMiddleware)
+		server.middlewares.use("/api/faucet", faucetMiddleware)
 	},
 	configurePreviewServer(server: any) {
 		server.middlewares.use("/api/relayer", relayerMiddleware)
+		server.middlewares.use("/api/faucet", faucetMiddleware)
+	},
+}
+
+const faucetPlugin = {
+	name: "orbit-duel-usdc-faucet",
+	configureServer(server: any) {
+		server.middlewares.use("/api/faucet", faucetMiddleware)
+	},
+	configurePreviewServer(server: any) {
+		server.middlewares.use("/api/faucet", faucetMiddleware)
 	},
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+	// Load root-level .env for the local dev server (server-side values only;
+	// Vite only exposes PUBLIC_* to client code via envPrefix).
+	const rootEnv = loadEnv(mode, "..", "")
+	for (const [key, value] of Object.entries(rootEnv)) {
+		if (process.env[key] === undefined) process.env[key] = value
+	}
+	return {
 	plugins: [
 		react(),
 		nodePolyfills({
@@ -31,6 +55,7 @@ export default defineConfig({
 		}),
 		wasm(),
 		relayerPlugin,
+		faucetPlugin,
 	],
 	resolve: {
 		// app-lib depends on @stellar/stellar-sdk 16.4.1 while app pins 17.4.0.
@@ -53,4 +78,5 @@ export default defineConfig({
 			},
 		},
 	},
+	}
 })

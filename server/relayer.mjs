@@ -68,7 +68,7 @@ async function friendbot(address) {
   }
 }
 
-function originAllowed(req) {
+export function originAllowed(req) {
   const origin = req.headers.origin;
   // Non-browser callers (health checks, curl) do not send Origin.
   if (!origin) return true;
@@ -83,7 +83,7 @@ function originAllowed(req) {
   return false;
 }
 
-function corsHeaders(req) {
+export function corsHeaders(req) {
   const origin = req.headers.origin;
   const allowed = origin && originAllowed(req) ? origin : null;
   return {
@@ -95,12 +95,12 @@ function corsHeaders(req) {
   };
 }
 
-function json(res, status, body, headers) {
+export function json(res, status, body, headers) {
   res.writeHead(status, { ...headers, "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req) {
+export async function readBody(req) {
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {

@@ -1,7 +1,19 @@
 // Chain wallet adapters for Orbit Duel testnet play.
 // Primary: OpenZeppelin Smart Account (passkey) + expiring Ed25519 session key.
 // Fallback: browser-generated session keypair (clearly labelled, not a passkey).
-import { Account, Address, BASE_FEE, Contract, Keypair, TransactionBuilder, scValToNative, xdr } from "@stellar/stellar-sdk"
+import {
+	Account,
+	Address,
+	Asset,
+	BASE_FEE,
+	Contract,
+	Horizon,
+	Keypair,
+	Operation,
+	TransactionBuilder,
+	scValToNative,
+	xdr,
+} from "@stellar/stellar-sdk"
 import { KeypairSigner, type AssembledTransaction } from "@stellar/stellar-sdk/contract"
 import { rpc } from "@stellar/stellar-sdk"
 import {
@@ -12,12 +24,15 @@ import {
 } from "smart-account-kit"
 import {
 	ACCOUNT_WASM_HASH,
+	ASSETS,
 	ED25519_VERIFIER,
 	FRIENDBOT_URL,
 	GAME_CONTRACT_ID,
 	NETWORK_PASSPHRASE,
 	RELAYER_URL,
 	RPC_URL,
+	USDC_ISSUER,
+	type AssetSymbol,
 	WEBAUTHN_VERIFIER,
 	XLM_SAC,
 } from "./config"
@@ -41,7 +56,8 @@ export interface ChainWallet {
 	label: string
 	client: GameClient
 	submit<T>(tx: AssembledTransaction<T>): Promise<SubmitResult>
-	getBalance(): Promise<bigint>
+	getBalance(asset: AssetSymbol): Promise<bigint>
+	ensureUsdcTrustline?: () => Promise<SubmitResult>
 	disconnect?: () => Promise<void>
 	session?: SessionInfo
 	credentialId?: string
@@ -287,8 +303,8 @@ async function makePasskeyWallet(
 				}
 			}
 		},
-		async getBalance() {
-			return getTokenBalance(XLM_SAC, contractId)
+		async getBalance(asset) {
+			return getTokenBalance(ASSETS[asset].sac, contractId)
 		},
 		async disconnect() {
 			await kit.disconnect()
@@ -419,8 +435,41 @@ export async function createBrowserWallet(): Promise<ChainWallet> {
 				}
 			}
 		},
-		async getBalance() {
-			return getTokenBalance(XLM_SAC, address)
+		async getBalance(asset) {
+			return getTokenBalance(ASSETS[asset].sac, address)
+		},
+		async ensureUsdcTrustline() {
+			try {
+				const horizon = new Horizon.Server("https://horizon-testnet.stellar.org")
+				const account = await horizon.loadAccount(address)
+				const hasTrustline = account.balances.some(
+					(b) =>
+						"asset_code" in b &&
+						b.asset_code === "USDC" &&
+						"asset_issuer" in b &&
+						b.asset_issuer === USDC_ISSUER,
+				)
+				if (hasTrustline) return { success: true }
+				const tx = new TransactionBuilder(account, {
+					fee: BASE_FEE,
+					networkPassphrase: NETWORK_PASSPHRASE,
+				})
+					.addOperation(
+						Operation.changeTrust({
+							asset: new Asset("USDC", USDC_ISSUER),
+						}),
+					)
+					.setTimeout(60)
+					.build()
+				tx.sign(kp)
+				const res = await horizon.submitTransaction(tx)
+				return { success: true, hash: res.hash }
+			} catch (err) {
+				return {
+					success: false,
+					error: err instanceof Error ? err.message : String(err),
+				}
+			}
 		},
 		async disconnect() {
 			sessionStorage.removeItem(BROWSER_KEY)

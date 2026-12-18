@@ -9,7 +9,13 @@ import {
 	shipsToCells,
 	type Ship,
 } from "../board"
-import { GAME_CONTRACT_ID, XLM_SAC, xlmToStroops } from "./config"
+import {
+	ASSETS,
+	DEFAULT_ASSET,
+	GAME_CONTRACT_ID,
+	type AssetSymbol,
+	toBaseUnits,
+} from "./config"
 import { readClient, type ChainWallet, type SubmitResult } from "./chainWallet"
 import type { MatchState, Move } from "./gameClient"
 
@@ -32,13 +38,14 @@ export function isParticipant(state: MatchState, address: string): boolean {
 
 export async function createMatch(
 	wallet: ChainWallet,
-	stakeXlm: number,
+	stakeAmount: number,
 	timeoutSeconds: number,
+	asset: AssetSymbol = DEFAULT_ASSET,
 ): Promise<{ matchId: bigint; result: SubmitResult }> {
 	const tx = await wallet.client.create_match({
 		creator: wallet.address,
-		asset: XLM_SAC,
-		stake: xlmToStroops(stakeXlm),
+		asset: ASSETS[asset].sac,
+		stake: toBaseUnits(stakeAmount, asset),
 		timeout: BigInt(Math.max(1, Math.floor(timeoutSeconds))),
 	})
 	const matchId = tx.result

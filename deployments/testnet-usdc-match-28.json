@@ -1,0 +1,229 @@
+{
+  "network": "testnet",
+  "contract_id": "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2",
+  "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "asset_symbol": "USDC",
+  "asset_issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  "match_id": 28,
+  "stake_each": "10000000 (1 USDC, 7 decimals)",
+  "timeout_seconds": 3600,
+  "mode": "two browser contexts, browser keypair fallback (clearly labelled NOT a passkey), app UI ChainPlay.tsx",
+  "player_a": "GC6XFXQJELWXR3HI2G43YDT6QI7OIAQJQDRTHOSODRHQFM4GWRBB3JSZ",
+  "player_b": "GA2ZEWYOCHBFDENYWDZ7EUDXH3L4GYK2WAKD2VCKOVQRXEDXIQP3IJ7U",
+  "funding": {
+    "faucet_endpoint": "/api/faucet",
+    "faucet_tx_a": "684d2a8b1f7a7da3cf9deb84f1514fbeadf079fd6195fca0467d5182d3727f77",
+    "faucet_tx_b": "539645530d74ddef1c8cb64350833e879b247de0c13033698ec77a6dd092204e",
+    "note": "Browser keypairs added a USDC trustline (changeTrust) then requested 5 testnet USDC from the server-side testnet faucet; smart-account contract addresses do not need a trustline (verified separately with tx c741305c...)."
+  },
+  "final_state": {
+    "phase": "Finished",
+    "winner": "GC6XFXQJELWXR3HI2G43YDT6QI7OIAQJQDRTHOSODRHQFM4GWRBB3JSZ",
+    "hits_on_a": 6,
+    "hits_on_b": 7,
+    "revealed_a": true,
+    "revealed_b": true,
+    "pending_winner": "GC6XFXQJELWXR3HI2G43YDT6QI7OIAQJQDRTHOSODRHQFM4GWRBB3JSZ"
+  },
+  "balances_after": {
+    "player_a": "6.0000000 USDC (5 faucet - 1 stake + 2 pot)",
+    "player_b": "4.0000000 USDC (5 faucet - 1 stake)"
+  },
+  "transactions": {
+    "player_a_actions": [
+      {
+        "fn": "changeTrust",
+        "hash": "fda90446ccf102255cebdbf10af6e0172a2c40acf0a340e1c3ca881cbc48d615",
+        "ledger": 6309848
+      },
+      {
+        "fn": "faucet_usdc_transfer",
+        "hash": "684d2a8b1f7a7da3cf9deb84f1514fbeadf079fd6195fca0467d5182d3727f77",
+        "ledger": 6309849
+      },
+      {
+        "fn": "create_match",
+        "hash": "38b9a3289bb7b87f48fa00d90ec3ea363ceee3335333ef50171e2b3288028b8c",
+        "ledger": 6309853
+      },
+      {
+        "fn": "commit_board",
+        "hash": "92aeba77c27a16a91088b8ede8c3f90dccb07c1110e017bf9fbe0e947916a9ef",
+        "ledger": 6309856
+      },
+      {
+        "fn": "fire",
+        "hash": "5037aba60a9967a7df57ec591893df928683bbe29ccdb55ee7797103d44301bc",
+        "ledger": 6309857
+      },
+      {
+        "fn": "respond",
+        "hash": "5738e3459639c78ec5d04807aa1160bf6bca0e11d5dde3ba6dd103721648955a",
+        "ledger": 6309860
+      },
+      {
+        "fn": "fire",
+        "hash": "8b719d5b28be32ee31326ef6083e667ed093dfc6df06ba3b4767c7b30d0989a3",
+        "ledger": 6309861
+      },
+      {
+        "fn": "respond",
+        "hash": "500d2859ebc028756601dfa93943fd3038337472d7d814f58d86f6f136b244f2",
+        "ledger": 6309864
+      },
+      {
+        "fn": "fire",
+        "hash": "a77faf6ab381148d2442ba262e4a458eda17781220486bf6bcd31c4bd53bf4ba",
+        "ledger": 6309865
+      },
+      {
+        "fn": "respond",
+        "hash": "28a005d6561ac3e19ce1021e95087995061cdb2efe33fca24365fa9c50aa79c0",
+        "ledger": 6309868
+      },
+      {
+        "fn": "fire",
+        "hash": "a1110ae8e37d86e48cd8119b1847dd1421dab61224c4228b52901da7bea04114",
+        "ledger": 6309869
+      },
+      {
+        "fn": "respond",
+        "hash": "c3b7c3ff29df3de1834ccea4769549c71f2e8338202ed0ad1c8b73aabe8add38",
+        "ledger": 6309872
+      },
+      {
+        "fn": "fire",
+        "hash": "d1770790c2f617eb5a1bb4691debd73d03d6ed9ef8a753e9610b38d96d58d70f",
+        "ledger": 6309873
+      },
+      {
+        "fn": "respond",
+        "hash": "8fa3550f673e0ec5fb71d0c0347ea5836f7187202136c959f3640735da87f898",
+        "ledger": 6309877
+      },
+      {
+        "fn": "fire",
+        "hash": "5f181decf620713701ae65e436c0c1ee3c8449063b39e5f3867c366f6abac006",
+        "ledger": 6309878
+      },
+      {
+        "fn": "respond",
+        "hash": "d3ea432c6bdcf3bc10b04530285ef0ba56e0ec8ddf5575db239bb75b962dad04",
+        "ledger": 6309881
+      },
+      {
+        "fn": "fire",
+        "hash": "70b3f82a32803c2914685d341732e220c3fb81d7b731660b0bb270625a0a32ae",
+        "ledger": 6309882
+      },
+      {
+        "fn": "reveal",
+        "hash": "4417d2c8043fc76820271df6cea917b156ad1e99a28c5880df19acea6ad83f97",
+        "ledger": 6309884
+      }
+    ],
+    "player_b_actions": [
+      {
+        "fn": "changeTrust",
+        "hash": "0fa5172473f5158a039007c80346a04846dfe0fb529b9e6c0be7369ef4338348",
+        "ledger": 6309851
+      },
+      {
+        "fn": "faucet_usdc_transfer",
+        "hash": "539645530d74ddef1c8cb64350833e879b247de0c13033698ec77a6dd092204e",
+        "ledger": 6309852
+      },
+      {
+        "fn": "join_match",
+        "hash": "ed1e258acd12ce5bfd7694852350bd80501758a625dfdf1649d5c6bfeac779d3",
+        "ledger": 6309854
+      },
+      {
+        "fn": "commit_board",
+        "hash": "1805b1c1440f0a1170899b8f5bbb847a488beaca9326cc516d79c6c1d577cf04",
+        "ledger": 6309855
+      },
+      {
+        "fn": "respond",
+        "hash": "427fda82de95843599e6f0483a88d8acb66408dbe43ad8451c4dc93c0196f548",
+        "ledger": 6309858
+      },
+      {
+        "fn": "fire",
+        "hash": "79fb6768f9fc2ed94ac2a768ddf60eed23722530ba54bda06d9d73377ea92368",
+        "ledger": 6309859
+      },
+      {
+        "fn": "respond",
+        "hash": "b9d8aaba5e0931f934448dff720bea4ff4e26237ff9475fe5abefa5591930cda",
+        "ledger": 6309862
+      },
+      {
+        "fn": "fire",
+        "hash": "3bf7c49ce51bf185b562685f4b8e7e5b01cd8923144d45a2b1bb5012495876b9",
+        "ledger": 6309863
+      },
+      {
+        "fn": "respond",
+        "hash": "c4e0d9b6060f5d5f131d7c9a5a467a1aee54675b69a12aebef6d9fca4f87a1b7",
+        "ledger": 6309866
+      },
+      {
+        "fn": "fire",
+        "hash": "734c286d4967f848dad3eb78df85772d9be7dd5540f510fe6e7e51a8d77b3386",
+        "ledger": 6309867
+      },
+      {
+        "fn": "respond",
+        "hash": "d67e939b22348c42f9deb3b77d918772fdd037118cde5c722718db4aa200210d",
+        "ledger": 6309870
+      },
+      {
+        "fn": "fire",
+        "hash": "eae18dd1626390c4aef859f4cf492f6cf41b1256417ff1dd8d75e29357a23374",
+        "ledger": 6309871
+      },
+      {
+        "fn": "respond",
+        "hash": "89d7c82e4917131232755bb81e845763d9b635c8e865a4158a32239b7f19cf66",
+        "ledger": 6309874
+      },
+      {
+        "fn": "fire",
+        "hash": "6270e4415129ebe7ac636e066be243c1244500a243ac46dcdfef2de7df5004d2",
+        "ledger": 6309876
+      },
+      {
+        "fn": "respond",
+        "hash": "a77079569a20c1adfafd6f1a6c5ae1e45b370c3f9b19e84a32aac16793033355",
+        "ledger": 6309879
+      },
+      {
+        "fn": "fire",
+        "hash": "f83a4c3750d2c2f2481294638e921d368a294d9fd610cbbbe3b2b7059ce3ec11",
+        "ledger": 6309880
+      },
+      {
+        "fn": "respond",
+        "hash": "1dd490b58dd92d30ffaed42e2c5eea4b7f2f3db66d20e881b2492e86051d7e20",
+        "ledger": 6309883
+      },
+      {
+        "fn": "reveal_FAILED_concurrent_conflict",
+        "hash": "d868ce2758b7ab1944eabae219702c9bbe684a652cd3057e9d3e7a7f88be324c",
+        "ledger": 6309884
+      },
+      {
+        "fn": "reveal_payout_settlement",
+        "hash": "755102fd3fcd52c9f3e179d9aede2925a46250945875e7d6edb7c3a0ae9b3601",
+        "ledger": 6309885
+      }
+    ]
+  },
+  "payout_tx": "755102fd3fcd52c9f3e179d9aede2925a46250945875e7d6edb7c3a0ae9b3601",
+  "notes": [
+    "Played through the real app UI (ChainPlay.tsx) with USDC selected as stake asset; both escrow and payout use the canonical testnet USDC SAC.",
+    "A's reveal and B's first reveal were submitted concurrently and conflicted at ledger 6309884; B's failed tx is shown as failed in the UI log, then B retried and the successful reveal settled the match and paid the 2 USDC pot to A.",
+    "Testnet-only faucet secret lives in server env (TESTNET_FAUCET_SECRET), never in the repo or browser."
+  ]
+}

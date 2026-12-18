@@ -43,11 +43,15 @@ import {
 	type SubmitResult,
 } from "./chain/chainWallet"
 import {
+	ASSETS,
+	ASSET_OPTIONS,
+	assetBySac,
+	DEFAULT_ASSET,
 	explorerContract,
 	explorerTx,
-	formatXlm,
+	formatUnits,
 	GAME_CONTRACT_ID,
-	XLM_SAC,
+	type AssetSymbol,
 } from "./chain/config"
 import type { MatchState, Move } from "./chain/gameClient"
 
@@ -137,11 +141,15 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 	const [wallet, setWallet] = useState<ChainWallet | null>(null)
 	const [walletBusy, setWalletBusy] = useState(false)
 	const [walletError, setWalletError] = useState<string | null>(null)
-	const [balance, setBalance] = useState<bigint | null>(null)
 	const [username, setUsername] = useState("")
-	const [stakeXlm, setStakeXlm] = useState("1")
+	const [asset, setAsset] = useState<AssetSymbol>(DEFAULT_ASSET)
+	const [stakeAmount, setStakeAmount] = useState("1")
 	const [timeoutSec, setTimeoutSec] = useState("3600")
 	const [joinId, setJoinId] = useState("")
+	const [balances, setBalances] = useState<
+		Record<AssetSymbol, bigint | null>
+	>({ USDC: null, XLM: null })
+	const [faucetBusy, setFaucetBusy] = useState(false)
 	const [savedMatches, setSavedMatches] = useState<bigint[]>([])
 
 	const [stage, setStage] = useState<Stage>("lobby")
@@ -190,24 +198,27 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		}
 	}, [])
 
-	const refreshBalance = useCallback(async () => {
+	const refreshBalances = useCallback(async () => {
 		const w = walletRef.current
 		if (!w) return
-		try {
-			const b = await w.getBalance()
-			setBalance(b)
-		} catch {
-			// leave previous balance
-		}
+		const results = await Promise.allSettled([
+			w.getBalance("USDC"),
+			w.getBalance("XLM"),
+		])
+		setBalances((prev) => ({
+			USDC:
+				results[0].status === "fulfilled" ? results[0].value : prev.USDC,
+			XLM: results[1].status === "fulfilled" ? results[1].value : prev.XLM,
+		}))
 	}, [])
 
 	useEffect(() => {
 		if (!wallet) {
-			setBalance(null)
+			setBalances({ USDC: null, XLM: null })
 			return
 		}
-		void refreshBalance()
-	}, [wallet, refreshBalance])
+		void refreshBalances()
+	}, [wallet, refreshBalances])
 
 	const rememberMatch = useCallback((id: bigint) => {
 		setSavedMatches((prev) => {
@@ -255,7 +266,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 						text: "verified on Stellar",
 						hash: res.hash,
 					})
-					void refreshBalance()
+					void refreshBalances()
 					return res
 				}
 				const msg = res.error ?? "Transaction failed"
@@ -274,7 +285,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				setBusy(false)
 			}
 		},
-		[addLog, refreshBalance],
+		[addLog, refreshBalances],
 	)
 
 	// ---------- wallet actions ----------
@@ -342,7 +353,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		}
 		setWallet(null)
 		walletRef.current = null
-		setBalance(null)
+		setBalances({ USDC: null, XLM: null })
 		setStage("lobby")
 		setMatchId(null)
 		matchIdRef.current = null
@@ -355,14 +366,70 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		respondedKeyRef.current = null
 	}
 
+	async function handleFaucet() {
+		if (!wallet || faucetBusy) return
+		setFaucetBusy(true)
+		setError(null)
+		try {
+			if (wallet.kind === "browser" && wallet.ensureUsdcTrustline) {
+				const trust = await wallet.ensureUsdcTrustline()
+				if (!trust.success) {
+					throw new Error(
+						`Could not add testnet USDC trustline: ${trust.error ?? "unknown error"}`,
+					)
+				}
+				if (trust.hash) {
+					addLog({
+						label: "Add testnet USDC trustline",
+						hash: trust.hash,
+						status: "success",
+					})
+				}
+			}
+			const res = await fetch("/api/faucet", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ address: wallet.address }),
+			})
+			const data = (await res.json().catch(() => ({}))) as {
+				success?: boolean
+				hash?: string
+				amountDisplay?: string
+				error?: string
+			}
+			if (!res.ok || !data.success) {
+				throw new Error(data.error || `Faucet failed (${res.status})`)
+			}
+			addLog({
+				label: `Testnet USDC faucet · ${data.amountDisplay ?? "5"} USDC`,
+				hash: data.hash,
+				status: "success",
+			})
+			if (data.hash) {
+				setProof({
+					kind: "verified",
+					text: "testnet USDC faucet verified on Stellar",
+					hash: data.hash,
+				})
+			}
+			await refreshBalances()
+		} catch (e) {
+			const msg = e instanceof Error ? e.message : String(e)
+			setError(msg)
+			setProof({ kind: "error", text: msg })
+		} finally {
+			setFaucetBusy(false)
+		}
+	}
+
 	// ---------- match entry ----------
 
 	async function handleCreateMatch() {
 		if (!wallet) return
-		const stake = Number(stakeXlm)
+		const stake = Number(stakeAmount)
 		const timeout = Number(timeoutSec)
 		if (!Number.isFinite(stake) || stake <= 0) {
-			setError("Stake must be a positive XLM amount")
+			setError(`Stake must be a positive ${asset} amount`)
 			return
 		}
 		if (!Number.isFinite(timeout) || timeout <= 0) {
@@ -370,11 +437,14 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			return
 		}
 		createdIdRef.current = null
-		const res = await withTx("Create match & escrow stake", async () => {
-			const created = await createMatch(wallet, stake, timeout)
-			createdIdRef.current = created.matchId
-			return created.result
-		})
+		const res = await withTx(
+			`Create match & escrow ${stakeAmount} ${asset}`,
+			async () => {
+				const created = await createMatch(wallet, stake, timeout, asset)
+				createdIdRef.current = created.matchId
+				return created.result
+			},
+		)
 		if (!res.success || createdIdRef.current === null) return
 		const id = createdIdRef.current
 		rememberMatch(id)
@@ -754,7 +824,13 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 									: "Browser keypair · fallback"}
 							</span>
 							<span>
-								{balance !== null ? `${formatXlm(balance)} XLM` : "…"}
+								{balances.USDC !== null
+									? `${formatUnits(balances.USDC, "USDC")} USDC`
+									: "… USDC"}{" "}
+								·{" "}
+								{balances.XLM !== null
+									? `${formatUnits(balances.XLM, "XLM")} XLM`
+									: "… XLM"}
 							</span>
 						</div>
 						<div className="od-addr">{wallet.address}</div>
@@ -772,6 +848,21 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 							) : null}
 							<span className="pill">TESTNET ONLY</span>
 						</div>
+						<button
+							className="btn ghost"
+							disabled={walletBusy || busy || faucetBusy}
+							onClick={() => void handleFaucet()}
+						>
+							{faucetBusy
+								? "Requesting testnet USDC…"
+								: "Fund testnet USDC (faucet)"}
+						</button>
+						<p className="on" style={{ margin: 0 }}>
+							The faucet sends canonical testnet USDC (SAC{" "}
+							{ASSETS.USDC.sac.slice(0, 6)}…{ASSETS.USDC.sac.slice(-4)}) from
+							the server-side testnet faucet account. Demo funds only; no
+							real money.
+						</p>
 						<button
 							className="btn ghost"
 							disabled={walletBusy || busy}
@@ -806,8 +897,32 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 						<>
 							<div className="card" style={{ display: "grid", gap: 8 }}>
 								<h2 style={{ fontSize: 18 }}>Create a staked match</h2>
+								<label className="on">Stake asset</label>
+								<div className="stats">
+									{ASSET_OPTIONS.map((a) => (
+										<button
+											key={a.symbol}
+											className="pill od-mute"
+											style={{
+												cursor: "pointer",
+												borderColor:
+													asset === a.symbol
+														? "var(--od-phos)"
+														: undefined,
+												color:
+													asset === a.symbol
+														? "var(--od-phos)"
+														: undefined,
+											}}
+											aria-pressed={asset === a.symbol}
+											onClick={() => setAsset(a.symbol)}
+										>
+											{a.symbol}
+										</button>
+									))}
+								</div>
 								<label className="on" htmlFor="od-stake">
-									Stake (XLM)
+									Stake ({asset})
 								</label>
 								<input
 									id="od-stake"
@@ -815,8 +930,8 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 									type="number"
 									min="0.1"
 									step="0.1"
-									value={stakeXlm}
-									onChange={(e) => setStakeXlm(e.target.value)}
+									value={stakeAmount}
+									onChange={(e) => setStakeAmount(e.target.value)}
 								/>
 								<label className="on" htmlFor="od-timeout">
 									Turn timeout (seconds)
@@ -835,11 +950,14 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 									disabled={busy}
 									onClick={() => void handleCreateMatch()}
 								>
-									Create match · escrow {stakeXlm} XLM
+									Create match · escrow {stakeAmount} {asset}
 								</button>
 								<p className="on" style={{ margin: 0 }}>
-									Escrow and payout use the native XLM Stellar Asset Contract
-									on testnet. USDC comes in step 2.
+									Escrow and payout use the canonical testnet{" "}
+									{ASSETS[asset].name} Stellar Asset Contract{" "}
+									{ASSETS[asset].sac.slice(0, 6)}…{ASSETS[asset].sac.slice(-4)}
+									. USDC is the default; use the faucet above if your wallet
+									has no testnet USDC.
 								</p>
 							</div>
 							<div className="card" style={{ display: "grid", gap: 8 }}>
@@ -972,9 +1090,17 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 						>
 							game contract
 						</a>{" "}
-						· stake asset{" "}
+						· stake assets{" "}
 						<a
-							href={explorerContract(XLM_SAC)}
+							href={explorerContract(ASSETS.USDC.sac)}
+							target="_blank"
+							rel="noreferrer"
+						>
+							USDC SAC
+						</a>{" "}
+						/{" "}
+						<a
+							href={explorerContract(ASSETS.XLM.sac)}
 							target="_blank"
 							rel="noreferrer"
 						>
@@ -1135,6 +1261,8 @@ function ChainMatchView({
 	const winner = state.winner
 	const won = state.phase.tag === "Finished" && winner === me
 	const pot = state.stake * 2n
+	const assetSymbol: AssetSymbol = assetBySac(state.asset)?.symbol ?? "USDC"
+	const assetLabel = assetBySac(state.asset)?.name ?? "Stake asset"
 
 	return (
 		<div style={{ display: "grid", gap: 10 }}>
@@ -1149,10 +1277,10 @@ function ChainMatchView({
 				</div>
 				<div className="stats">
 					<span className="pill">
-						STAKE <b>{formatXlm(state.stake)} XLM</b>
+						STAKE <b>{formatUnits(state.stake, assetSymbol)} {assetSymbol}</b>
 					</span>
 					<span className="pill">
-						POT <b>{formatXlm(pot)} XLM</b>
+						POT <b>{formatUnits(pot, assetSymbol)} {assetSymbol}</b>
 					</span>
 					<span className="pill">
 						{state.phase.tag === "Finished" || state.phase.tag === "Cancelled"
@@ -1162,7 +1290,8 @@ function ChainMatchView({
 				</div>
 				<div className="rootline" style={{ textAlign: "left" }}>
 					you {shortAddr(me)} · opponent{" "}
-					{opponent ? shortAddr(opponent) : "—"} · stake asset XLM SAC
+					{opponent ? shortAddr(opponent) : "—"} · stake asset {assetLabel} (
+					{assetSymbol})
 				</div>
 				<div className="on" data-testid="chain-status" style={{ margin: 0 }}>
 					{statusLine}
@@ -1196,13 +1325,17 @@ function ChainMatchView({
 
 			{state.phase.tag === "Open" && !participant ? (
 				<div className="card" style={{ display: "grid", gap: 8 }}>
-					<b>Open match · stake {formatXlm(state.stake)} XLM</b>
+					<b>
+						Open match · stake {formatUnits(state.stake, assetSymbol)}{" "}
+						{assetSymbol}
+					</b>
 					<p style={{ margin: 0, fontSize: 12 }}>
 						Join escrows the same stake from your wallet. The creator is{" "}
 						{shortAddr(state.player_a)}.
 					</p>
 					<button className="btn" disabled={busy} onClick={onJoin}>
-						Join match &amp; escrow {formatXlm(state.stake)} XLM
+						Join match &amp; escrow {formatUnits(state.stake, assetSymbol)}{" "}
+						{assetSymbol}
 					</button>
 				</div>
 			) : null}
@@ -1362,7 +1495,7 @@ function ChainMatchView({
 					</div>
 					<div style={{ fontSize: 12 }}>
 						Winner: {winner ? shortAddr(winner) : "—"} · pot{" "}
-						{formatXlm(pot)} XLM paid on Stellar.
+						{formatUnits(pot, assetSymbol)} {assetSymbol} paid on Stellar.
 					</div>
 					<div className="pill" style={{ justifySelf: "center" }}>
 						{state.revealed_a && state.revealed_b

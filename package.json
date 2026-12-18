@@ -25,6 +25,7 @@
   },
   "prettier": "@theahaco/ts-config/prettier",
   "dependencies": {
-    "@openzeppelin/relayer-plugin-channels": "0.21.1"
+    "@openzeppelin/relayer-plugin-channels": "0.21.1",
+    "@stellar/stellar-sdk": "17.4.0"
   }
 }

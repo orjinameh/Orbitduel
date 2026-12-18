@@ -11,6 +11,9 @@ importers:
       '@openzeppelin/relayer-plugin-channels':
         specifier: 0.21.1
         version: 0.21.1(debug@4.4.3(supports-color@11.0.0))(supports-color@11.0.0)
+      '@stellar/stellar-sdk':
+        specifier: 17.4.0
+        version: 17.4.0(debug@4.4.3(supports-color@11.0.0))(supports-color@11.0.0)
     devDependencies:
       '@aztec/bb.js':
         specifier: 0.87.0

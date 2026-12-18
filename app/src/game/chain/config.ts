@@ -5,6 +5,8 @@ export const GAME_CONTRACT_ID =
 	"CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2"
 export const XLM_SAC =
 	"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+export const USDC_ISSUER =
+	"GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
 export const USDC_SAC =
 	"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
 export const ACCOUNT_WASM_HASH =
@@ -21,14 +23,55 @@ export const explorerTx = (hash: string) =>
 export const explorerContract = (id: string) =>
 	`https://stellar.expert/explorer/testnet/contract/${id}`
 
-export const STROOPS_PER_XLM = 10_000_000n
-export const xlmToStroops = (xlm: number) =>
-	BigInt(Math.round(xlm * Number(STROOPS_PER_XLM)))
-export const formatXlm = (stroops: bigint) => {
-	const whole = stroops / STROOPS_PER_XLM
-	const frac = (stroops % STROOPS_PER_XLM)
+export type AssetSymbol = "USDC" | "XLM"
+
+export interface AssetConfig {
+	symbol: AssetSymbol
+	name: string
+	sac: string
+	issuer?: string
+	decimals: number
+}
+
+export const ASSETS: Record<AssetSymbol, AssetConfig> = {
+	USDC: {
+		symbol: "USDC",
+		name: "Testnet USDC",
+		sac: USDC_SAC,
+		issuer: USDC_ISSUER,
+		decimals: 7,
+	},
+	XLM: {
+		symbol: "XLM",
+		name: "Native XLM",
+		sac: XLM_SAC,
+		decimals: 7,
+	},
+}
+
+export const DEFAULT_ASSET: AssetSymbol = "USDC"
+export const ASSET_OPTIONS: AssetConfig[] = [ASSETS.USDC, ASSETS.XLM]
+
+export function assetBySac(sac: string): AssetConfig | null {
+	const normalized = sac.trim()
+	return (
+		ASSET_OPTIONS.find((a) => a.sac === normalized) ?? null
+	)
+}
+
+export const UNIT_DIVISOR = 10_000_000n
+export const toBaseUnits = (amount: number, asset: AssetSymbol = "XLM") =>
+	BigInt(Math.round(amount * 10 ** ASSETS[asset].decimals))
+export const formatUnits = (units: bigint, asset: AssetSymbol = "XLM") => {
+	const divisor = 10n ** BigInt(ASSETS[asset].decimals)
+	const whole = units / divisor
+	const frac = (units % divisor)
 		.toString()
-		.padStart(7, "0")
+		.padStart(ASSETS[asset].decimals, "0")
 		.replace(/0+$/, "")
 	return frac ? `${whole}.${frac}` : whole.toString()
 }
+// Backwards-compatible helpers for native XLM.
+export const STROOPS_PER_XLM = UNIT_DIVISOR
+export const xlmToStroops = (xlm: number) => toBaseUnits(xlm, "XLM")
+export const formatXlm = (stroops: bigint) => formatUnits(stroops, "XLM")
