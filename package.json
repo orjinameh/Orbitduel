@@ -20,7 +20,7 @@
   ],
   "devDependencies": {
     "@aztec/bb.js": "0.87.0",
-    "@noir-lang/noir_js": "1.0.0-beta.9",
+    "@noir-lang/noir_js": "1.0.0",
     "@theahaco/ts-config": "1.3.2",
     "prettier": "3.10.3"
   },
