@@ -1,0 +1,20 @@
+{
+  "name": "orbit-duel-x402-spike",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Time-boxed x402 on Stellar testnet spike (seller + client against OpenZeppelin testnet facilitator)",
+  "type": "module",
+  "scripts": {
+    "seller": "node server.js",
+    "client": "node client.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "@x402/core": "2.34.0",
+    "@x402/express": "2.34.0",
+    "@x402/fetch": "2.34.0",
+    "@x402/stellar": "2.34.0",
+    "dotenv": "18.0.10",
+    "express": "5.3.0"
+  }
+}

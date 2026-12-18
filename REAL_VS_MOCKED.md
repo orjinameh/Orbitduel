@@ -13,7 +13,7 @@ Status: REAL (works on Stellar / in browser, proof attached), PARTIAL (works wit
 | Local playable game (practice mode, local bot, real Merkle commitment/opening verification in browser, end reveal) | REAL | `app/src/game/` (see README) | No wallet, no stake, no chain. The UI says "verifying commitment" / "verified locally" — never "on-chain" for local play. |
 | Playable chain match in the browser (passkey/session key + wallet contract calls) | CUT / NOT WIRED | — | The app does not yet send game moves to testnet; testnet match was run by `scripts/testnet-demo.mjs` via Stellar CLI. Not claimed as done. |
 | Passkey smart account + ephemeral session key | SPIKE | See `spikes/passkey/` | Time-boxed spike result recorded below. |
-| x402 / MPP agent entry | SPIKE | See `spikes/x402/` | Time-boxed spike result recorded below. |
+| x402 / MPP agent entry | REAL standalone spike, NOT wired into app | `spikes/x402/REPORT.md`; settlement tx `e769c9d237411577d4e992e25d4a41cc9f312c572874d3eba311d7ff1696f386` (Horizon `successful: true`, ledger `6308189`), 0.001 testnet USDC `GDOAYV…SXBO` → `GDR7O…VQV3T`, fees sponsored by OpenZeppelin facilitator | HTTP 402 → signed `@x402/stellar` payment → HTTP 200 with `PAYMENT-RESPONSE success:true`. Requires free `OZ_API_KEY` from `channels.openzeppelin.com/testnet/gen`; custom SAC was rejected (`unsupported_asset`), canonical testnet USDC worked. No game/agent integration yet. |
 | RISC Zero Groth16 on testnet (stretch) | SPIKE | See `spikes/risc0/` | Unaudited `NethermindEth/stellar-risc0-verifier`; only claim ZK if actually verified on testnet. |
 | AI agent opponent with own wallet | MOCKED in local practice | — | Commander Nova is a local browser bot with persona/trash-talk. No wallet, no server, no x402 entry in the game UI yet. |
 | USDC stake and payout | CUT (not on testnet yet) | — | Contract supports any Stellar asset; testnet demo used native XLM SAC. |
@@ -43,8 +43,11 @@ The game therefore uses commitments + openings + end-of-game reveal (`docs/CRYPT
 ### Passkey / session key spike
 _Pending — see `spikes/passkey/`._
 
-### x402 spike
-_Pending — see `spikes/x402/`._
+### x402 spike (real, standalone, not wired)
+- Seller returned HTTP 402 with `PAYMENT-REQUIRED` (x402 v2, `stellar:testnet`, `exact`, `areFeesSponsored: true`); client signed via `@x402/stellar@2.34.0`; paid retry returned HTTP 200 with `PAYMENT-RESPONSE` `success: true`.
+- Settlement tx `e769c9d237411577d4e992e25d4a41cc9f312c572874d3eba311d7ff1696f386` moved 0.001 testnet USDC (`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`) from payer `GDOAYV7XFZ5HRZUWG6AOVFR3V3SKLSJBSGVM4WT5M7YFT23DF2SXSXBO` to payTo `GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T`; fees paid by the facilitator (payer XLM unchanged).
+- Caveats: hosted facilitator requires a free API key (`OZ_API_KEY`, never committed); custom SAC `XSPIKE` was rejected as `unsupported_asset`, canonical testnet USDC worked; both accounts need USDC trustlines.
+- Exact versions pinned in `spikes/x402/package.json` / `package-lock.json`; full log and caveats in `spikes/x402/REPORT.md`. Not integrated into the game contract, escrow, app, or agent entry.
 
 ### RISC Zero stretch spike
 _Pending — see `spikes/risc0/`._
