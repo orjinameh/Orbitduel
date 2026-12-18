@@ -16,11 +16,20 @@ test("playable game mounts", async ({ page }) => {
 	).toBeVisible()
 })
 
-test("judge mode starts a local match with no wallet", async ({ page }) => {
+test("local judge mode starts a local match with no wallet", async ({ page }) => {
 	await page.goto("/")
-	await page.getByRole("button", { name: /judge mode/i }).click()
+	await page.getByRole("button", { name: /local judge/i }).click()
 	await expect(
 		page.getByText(/Your move\. Tap enemy waters to fire\./),
 	).toBeVisible({ timeout: 15_000 })
 	await expect(page.getByText(/vs Commander Nova/i)).toBeVisible()
+})
+
+test("testnet judge mode screen opens without wallet or passkey", async ({
+	page,
+}) => {
+	await page.goto("/")
+	await page.getByRole("button", { name: /judge mode · one tap/i }).click()
+	await expect(page.getByText(/Judge Mode · Stellar testnet/i)).toBeVisible()
+	await expect(page.getByText(/MANAGED DEMO ACCOUNT/i).first()).toBeVisible()
 })
