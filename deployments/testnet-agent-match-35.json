@@ -1,0 +1,632 @@
+{
+  "step": "3-agent-opponent",
+  "network": "testnet",
+  "matchId": "35",
+  "description": "First full real agent match: Commander Nova (server-side agent with its own testnet keypair, AGENT_SECRET) created a 1 USDC match on the Soroban game contract; a browser keypair fallback player joined and played through the app UI. Nova committed its board, fired with probability-map logic, answered every shot with a real Merkle opening, revealed, and won the pot. Reconstructed from Horizon account transaction history + contract operations and verified with get_match(35).",
+  "gameContract": "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2",
+  "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "assetSymbol": "USDC",
+  "agentWallet": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+  "playerWallet": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+  "stake": "10000000",
+  "stakeDisplay": "1",
+  "persona": "cautious (default at the time)",
+  "finalState": {
+    "phase": "Finished",
+    "winner": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+    "agentWon": true,
+    "hitsAgent": 3,
+    "hitsPlayer": 7,
+    "moveCount": 29,
+    "revealedA": true,
+    "revealedB": true
+  },
+  "txCount": 67,
+  "gameTxCount": 64,
+  "transactions": [
+    {
+      "created_at": "2026-12-18T06:37:55Z",
+      "hash": "d252787774653bbf3596c33dd1c81d299a58e5ae1f57bb20e85c253629144e23",
+      "source": "GCOP7KP6NOYYZPUOWUMDUNGBICMV3YDDHZNCOZ4PC2NQ3P7ST7SOQRYB",
+      "actor": "player",
+      "function": "create_account",
+      "match_id": null,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:00Z",
+      "hash": "912688efdf85bd9a4bcec2002a089791a9ab9a764ce2acda9790f9a1f2917b38",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "change_trust",
+      "match_id": null,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:05Z",
+      "hash": "749526659fee0346aca9f42424c363c9b8907198c149be73d991822e163df6db",
+      "source": "GDOAYV7XFZ5HRZUWG6AOVFR3V3SKLSJBSGVM4WT5M7YFT23DF2SXSXBO",
+      "actor": "player",
+      "function": "faucet_usdc_transfer",
+      "match_id": null,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:10Z",
+      "hash": "52fdacae099f4ffa91e6c764131127655ecc781d37a94e3ea13aaf3be7d96bfc",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "create_match",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:15Z",
+      "hash": "98f85374d59f287f8b5185af418d1f94acff56e2ffe6d4772612fdd76416fd5f",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "join_match",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:20Z",
+      "hash": "0d351881411c4d631bc375e9fa6746a823424e2c5418f7a40d2ad36be0b76e3b",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "commit_board",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:25Z",
+      "hash": "f396380bb4588a3aa00f7851dbf4a05ca4a088c438a5d9e43b5a86d2cfb0d4eb",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "commit_board",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:30Z",
+      "hash": "1aa0d5b129b45a8848aad790acb42926f796d5db077f93a1fb9029d6b5015c64",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:35Z",
+      "hash": "4d1d8352d961940cc8a16b99f91d398a593cad57bc32cf5f87835606466e09f5",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:45Z",
+      "hash": "a10938500ed76e0d2f2d4b5e2d173a14f169443e3e0f8383146b80854c3d4bb7",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:50Z",
+      "hash": "6995d82269ed1d697cb22f61f33b8e79394cd4d24ccbd3aa8c57d2965e58a020",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:38:55Z",
+      "hash": "0541eb4045b9d20e5c272c6bca5d1270bf4e51875f7c891f55c3cbe4cc74d4cc",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:00Z",
+      "hash": "2f3260c3fe863e6d35418b182df3337fd301e2cd69b45ef0162657d6f88da958",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:05Z",
+      "hash": "1e410bedbf23d073ab291f8137bf01e185cac6572fc44ed514a8108e2cef3b94",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:10Z",
+      "hash": "e0e104688a8392ab7e0c06e786b82333bd4506ba88770c1ea635541c2d0bfa59",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:15Z",
+      "hash": "cd9a94f1f3427dbae29c1331346fcf4f441f3f3e6b17f6666817e19fbd26fd3e",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:20Z",
+      "hash": "f835e313801b8a572198e52d425a5f83f7d1ca2b2cc3a5d2037781fe4c5f28ae",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:25Z",
+      "hash": "0286f4c4c68dede08bad287de14681ba21c649885ac9e4d82ce3d7e4aa2e4cce",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:30Z",
+      "hash": "480f52b9b87787f565f5ba6401696c94785541c5c1bae5a6d6003c1903ebae90",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:35Z",
+      "hash": "a3eeda3fe98ac3f3db57488bb82c0a531b2c9eed5cd4e11abc91b589c1db29b1",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:40Z",
+      "hash": "fe74c73d6e53166426d5505c6207f1853ca987b84a32029663de2152c5e4e4cf",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:45Z",
+      "hash": "ea682f19ec7b8218a738a82dec12aac0c97f35b71950e0154754d58706beac10",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:50Z",
+      "hash": "e4b88d4e6786cc93218efbe5bb2d7dc64e8133c1056c62006b8d0cb055684309",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:39:55Z",
+      "hash": "530c3fdea787f8287c05c9f96b3886f561047e37ba8bf2f6f4e11b9439bb5055",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:00Z",
+      "hash": "a10ca10f18718931f78e8c668e8ac8a28e76f2833d215bfa2f1c2d497545f54b",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:05Z",
+      "hash": "fa6dece7248bda2a6afb643d1271c669cfeba570a884a2767d67640fcb6a0b71",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:10Z",
+      "hash": "b5414ea05035fa8f3b094cfa706812f4ba4c575723ae6dca2c4362cf2046c570",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:15Z",
+      "hash": "060254c226725430a0b04dc9b818804c30947141d68b13369fd7b0f750592e5d",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:20Z",
+      "hash": "c370fd00ea9d8297cb360ea83f212a73c64b30d7d2b7b2443c071c2211bfb0e7",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:25Z",
+      "hash": "081a8a31ae2dca3c236f32578230370315846f50ffc0e15eb64cdb9c8d42cb21",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:30Z",
+      "hash": "791d62b68ebc7b34ab960dce1a5306c1d753fa8b422b975fcd995fc593cd972b",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:35Z",
+      "hash": "196fdc6da77279fc228000b432b505a8ddf6ffd3d5671b586c45cff0b74b4b56",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:40Z",
+      "hash": "4728991c440171232b45adf24e79ed5e7402e7112526d263891f7c3b49d295ab",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:45Z",
+      "hash": "6066bb45b5119161b73adf10c89b9df9edcfd45eac6eb743a2af2461d5ad57ab",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:50Z",
+      "hash": "70b414dd7d1cb26cab0aece40356973dd69d7b017962ba7e09e63d0196e84e70",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:40:55Z",
+      "hash": "156cb29a0302c67d83e85ce0ea4117bde242a3ff57d2f6732a8e939c764dad7a",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:00Z",
+      "hash": "e130a3f97cb78d3dc5dd68aaef6317fdf2451e637bbbf7b3f9ec5e4d382dfdbe",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:05Z",
+      "hash": "0963806ac8c6c654e5c13ffaaf08a59f5d02ba779678aedda73cfcf5f30ab704",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:10Z",
+      "hash": "6abc9e84a7431bbaae44ae43f2af35a8576f1954097ccc7396785fb289d45c7b",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:15Z",
+      "hash": "4f13baf69bd1175c810b10a1d50b1cc62785306583ecf0857426758074e974e2",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:20Z",
+      "hash": "f28693e8e81dd68435a499633b19b8d02f9fa593d8023dd85cb48e5c930b0c88",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:25Z",
+      "hash": "4fa1bda81d92d05ddae85960a47575d2562282d1adb312cd68e0be71d4927868",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:30Z",
+      "hash": "374f52eb51dc268ddd8c244bc29913083e0854ec6d703b3d282c6d325cf25ce7",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:35Z",
+      "hash": "e2899ae378793d206f53ffc205980b6d82a7c09136eefa3f6b50cc3ad67b5a1c",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:40Z",
+      "hash": "b43ff43103ebb62548bf4ebf908ce42670daed10422d4b8d160f25c587f1b5c6",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:45Z",
+      "hash": "9274fe02e502aa0a1b781e6db46152f99a0b8dfd78280fb97da476bc8e7431bd",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:50Z",
+      "hash": "3dbe896a9b5ecc7945588dfbbd09a26acefacdcd20d51293e03feeda7229641f",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:41:55Z",
+      "hash": "7f8061b11b837c7e7c9821be79ac9286cb87009b11aae179ad2fc2944b705c30",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:00Z",
+      "hash": "377ea5d5e87cf9ea165b32caf30f2ff1c89d67e4616c20b532024c9d375d3f08",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:05Z",
+      "hash": "7b05d1bdb4cf24d3de73ad69c3e52358231afc4fc2d0626c9345428a853a7e08",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:10Z",
+      "hash": "a2bf176a93d2f7144b221a0e954ce3432b91e387bcf3e52004fa5b6c59ec02bf",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:15Z",
+      "hash": "cf23709300952a4878605e5a7a8d1e3858cefb534f8492937717aa3a1761acad",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:20Z",
+      "hash": "0bb8b355a7ae18743b1c3f34442b0c3b7d9f625027506a0fad8dc47702796f26",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:25Z",
+      "hash": "dafad3cca65c642aed0b65e8e2ba0be917fe3675c94cd1f1e735413475320231",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:30Z",
+      "hash": "f154b5822accc7f8cbeda032d311a1e32cdcd709695e079e0e8629a12a2c2dbc",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:35Z",
+      "hash": "f702d57dc62041282b627b0ce634d14b9d5515fd15d52efda427bf6798bcd977",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:40Z",
+      "hash": "2b300bd29333a626ef2679a1c6bac0339cc1c5011b73c7747143fa17a6adcc88",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:45Z",
+      "hash": "d2ad5ee77e7ea0206e6955942bddd0e050579954faa26024df50bf8f07169a37",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:50Z",
+      "hash": "3ba024fa126662e52cf7dd215b9f22cfa42f910fafe61e6abe5b4e7a65a8e98f",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:42:55Z",
+      "hash": "5892bb4c1ef279c463103e5b2a23ac5e7b24d9bac463fda9f7577fbba66785c5",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:43:00Z",
+      "hash": "3977f5bbec4b813e2fd210609091db35f23364cbf94c4d5cde158568ead57228",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:43:05Z",
+      "hash": "6b86ae1f11ea55a0bebc75113ab3fe91a6e6eac8534ba09acb397b28b27895b3",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:43:10Z",
+      "hash": "5e418e21f364987fdcd76bbe481ab63ec0dddf13c4405c7be4b294921a86c3d0",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:43:15Z",
+      "hash": "45ef8d81f4f5dfab11d1a70319d94d077eabfc7b49702e4f6754419402f86ac1",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "fire",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:43:20Z",
+      "hash": "9cc3d231d2de9020bdf75d4e18cad3dd2db50d467b8b88d5af707ecf036e0e37",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "respond",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:43:25Z",
+      "hash": "e0c92c6bfb7a8dd2306489925bede865a99bd46738a337ff22a39bc5a3225111",
+      "source": "GDZTGW6ICLHDTBA4XGPX6MRXMHG55VMMED5HOETLWZQFZTTSDAULAU7J",
+      "actor": "player",
+      "function": "reveal",
+      "match_id": 35,
+      "successful": true
+    },
+    {
+      "created_at": "2026-12-18T06:43:30Z",
+      "hash": "b2936ed02d758bdf7facbd806b36b268817a24b71875877c954fcb90be84f303",
+      "source": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+      "actor": "agent",
+      "function": "reveal",
+      "match_id": 35,
+      "successful": true
+    }
+  ],
+  "notes": "create_match has no match_id parameter (the id is emitted in the contract event); it was identified from the agent's transaction immediately before join_match(35). Faucet USDC transfer and friendbot/trustline txs are included for completeness."
+}

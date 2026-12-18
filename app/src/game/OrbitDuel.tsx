@@ -8,12 +8,13 @@ import {
 } from "./board"
 import { Battle, type EndResult } from "./Battle"
 import { ChainPlay } from "./ChainPlay"
+import { JudgeTestnet } from "./JudgeTestnet"
 import { IsoBoard } from "./IsoBoard"
 import { Setup } from "./Setup"
 import { setMuted } from "./sound"
 import "./orbit-duel.css"
 
-type Screen = "home" | "setup" | "battle" | "result" | "chain"
+type Screen = "home" | "setup" | "battle" | "result" | "chain" | "judgeTestnet"
 type Mode = "nova" | "practice" | "judge"
 
 const GAME_CONTRACT =
@@ -86,7 +87,7 @@ export default function OrbitDuel() {
 					</b>
 					<span className="od-top-right">
 						<span className="pill">
-							{screen === "chain" ? (
+							{screen === "chain" || screen === "judgeTestnet" ? (
 								<>
 									STELLAR TESTNET · <b>REAL TX</b>
 								</>
@@ -152,9 +153,15 @@ export default function OrbitDuel() {
 							</button>
 							<button
 								className="btn ghost"
+								onClick={() => setScreen("judgeTestnet")}
+							>
+								Judge mode · one tap (testnet vs Nova)
+							</button>
+							<button
+								className="btn ghost"
 								onClick={() => go("judge", true)}
 							>
-								Judge mode · one tap
+								Local judge · free
 							</button>
 						</div>
 						<div className="card od-evidence">
@@ -206,6 +213,13 @@ export default function OrbitDuel() {
 
 				{screen === "chain" && (
 					<ChainPlay onExit={() => setScreen("home")} />
+				)}
+
+				{screen === "judgeTestnet" && (
+					<JudgeTestnet
+						onExit={() => setScreen("home")}
+						onLocalJudge={() => go("judge", true)}
+					/>
 				)}
 
 				{screen === "result" && result && (

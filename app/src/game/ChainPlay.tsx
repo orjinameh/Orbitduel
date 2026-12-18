@@ -53,7 +53,35 @@ import {
 	GAME_CONTRACT_ID,
 	type AssetSymbol,
 } from "./chain/config"
+import { postWithX402 } from "./chain/x402"
 import type { MatchState, Move } from "./chain/gameClient"
+
+function errorText(e: unknown): string {
+	if (e instanceof Error) return e.message
+	if (typeof e === "string") return e
+	if (e && typeof e === "object") {
+		const o = e as {
+			message?: unknown
+			error?: unknown
+			toString?: () => string
+		}
+		if (typeof o.message === "string") return o.message
+		if (
+			o.error &&
+			typeof o.error === "object" &&
+			typeof (o.error as { message?: unknown }).message === "string"
+		) {
+			return (o.error as { message: string }).message
+		}
+		if (typeof o.error === "string") return o.error
+		try {
+			return JSON.stringify(e)
+		} catch {
+			return o.toString?.() ?? "Unknown error"
+		}
+	}
+	return String(e)
+}
 
 type Stage = "lobby" | "setup" | "match"
 
@@ -70,6 +98,67 @@ interface TxEntry {
 	status: "success" | "failed"
 	error?: string
 	at: number
+}
+
+interface AgentPersonaInfo {
+	id: string
+	label: string
+	blurb: string
+}
+
+interface AgentStatus {
+	configured: boolean
+	network?: string
+	service?: string
+	name?: string
+	address?: string
+	persona?: string
+	personas?: AgentPersonaInfo[]
+	balances?: {
+		USDC: string
+		XLM: string
+	}
+	record?: {
+		wins: number
+		losses: number
+		played: number
+		unfinished?: number
+		cancelled?: number
+	}
+	recordScope?: string
+	recentMatches?: Array<{
+		id: number
+		phase: string
+		winner: string | null
+		agentWon: boolean | null
+		opponent: string | null
+	}>
+	entry?: {
+		x402: boolean
+		network: string
+		asset: string
+		amount: string
+		amountDisplay: string
+		payTo: string
+	}
+	matchesScanned?: number
+	trashTalkSample?: string
+	error?: string
+	envNeeded?: string[]
+}
+
+interface AgentAction {
+	type: string
+	hash?: string
+	label?: string
+	taunt?: string
+	cell?: number
+	result?: number
+}
+
+interface AgentFeedEntry {
+	id: number
+	text: string
 }
 
 const SAVED_MATCHES_KEY = "orbit_duel_matches_v1"
@@ -151,6 +240,11 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 	>({ USDC: null, XLM: null })
 	const [faucetBusy, setFaucetBusy] = useState(false)
 	const [savedMatches, setSavedMatches] = useState<bigint[]>([])
+	const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null)
+	const [agentStatusBusy, setAgentStatusBusy] = useState(false)
+	const [agentPersona, setAgentPersona] = useState("cautious")
+	const [agentBusy, setAgentBusy] = useState(false)
+	const [agentFeed, setAgentFeed] = useState<AgentFeedEntry[]>([])
 
 	const [stage, setStage] = useState<Stage>("lobby")
 	const [matchId, setMatchId] = useState<bigint | null>(null)
@@ -172,9 +266,17 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 	const createdIdRef = useRef<bigint | null>(null)
 	const respondedKeyRef = useRef<string | null>(null)
 	const logSeqRef = useRef(0)
+	const agentAddressRef = useRef<string | null>(null)
+	const agentPersonaRef = useRef("cautious")
+	const agentInMatchRef = useRef(false)
+	const agentTickBusyRef = useRef(false)
+	const agentFeedSeqRef = useRef(0)
+	const agentEndTauntKeyRef = useRef<string | null>(null)
 
 	matchIdRef.current = matchId
 	walletRef.current = wallet
+	agentAddressRef.current = agentStatus?.address ?? null
+	agentPersonaRef.current = agentPersona
 
 	useEffect(() => {
 		setSavedMatches(loadSavedMatches())
@@ -220,6 +322,43 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		void refreshBalances()
 	}, [wallet, refreshBalances])
 
+	const refreshAgentStatus = useCallback(async () => {
+		setAgentStatusBusy(true)
+		try {
+			const res = await fetch("/api/agent/status")
+			const data = (await res.json().catch(() => ({}))) as AgentStatus
+			if (!res.ok) {
+				setAgentStatus({
+					configured: false,
+					error: data.error || `Agent status failed (${res.status})`,
+				})
+				return
+			}
+			setAgentStatus(data)
+			if (data.address) agentAddressRef.current = data.address
+			if (data.persona) {
+				setAgentPersona((prev) => prev || data.persona || "cautious")
+			}
+		} catch (e) {
+			setAgentStatus({
+				configured: false,
+				error: errorText(e),
+			})
+		} finally {
+			setAgentStatusBusy(false)
+		}
+	}, [])
+
+	useEffect(() => {
+		void refreshAgentStatus()
+	}, [refreshAgentStatus])
+
+	const addFeed = useCallback((text: string) => {
+		agentFeedSeqRef.current += 1
+		const id = agentFeedSeqRef.current
+		setAgentFeed((prev) => [...prev, { id, text }].slice(-10))
+	}, [])
+
 	const rememberMatch = useCallback((id: bigint) => {
 		setSavedMatches((prev) => {
 			if (prev.some((p) => p === id)) return prev
@@ -235,9 +374,13 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		try {
 			const s = await getMatch(target)
 			setState(s)
+			const agentAddr = agentAddressRef.current
+			agentInMatchRef.current = Boolean(
+				agentAddr && (s.player_a === agentAddr || s.player_b === agentAddr),
+			)
 			return s
 		} catch (e) {
-			setError(e instanceof Error ? e.message : String(e))
+			setError(errorText(e))
 			return null
 		}
 	}, [])
@@ -245,7 +388,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 	const addLog = useCallback((entry: Omit<TxEntry, "id" | "at">) => {
 		logSeqRef.current += 1
 		const id = logSeqRef.current
-		setLog((prev) => [{ ...entry, id, at: Date.now() }, ...prev].slice(0, 24))
+		setLog((prev) => [{ ...entry, id, at: Date.now() }, ...prev].slice(0, 120))
 	}, [])
 
 	const withTx = useCallback(
@@ -275,7 +418,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				setError(msg)
 				return res
 			} catch (e) {
-				const msg = e instanceof Error ? e.message : String(e)
+				const msg = errorText(e)
 				addLog({ label, status: "failed", error: msg })
 				setProof({ kind: "error", text: msg })
 				setError(msg)
@@ -286,6 +429,64 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			}
 		},
 		[addLog, refreshBalances],
+	)
+
+	const triggerAgent = useCallback(
+		async (id: bigint, opts?: { silent?: boolean }) => {
+			if (!agentAddressRef.current || !agentInMatchRef.current) return
+			if (busyRef.current) return
+			if (agentTickBusyRef.current) return
+			agentTickBusyRef.current = true
+			try {
+				const res = await fetch("/api/agent/act", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						matchId: id.toString(),
+						persona: agentPersonaRef.current,
+					}),
+				})
+				const data = (await res.json().catch(() => ({}))) as {
+					success?: boolean
+					actions?: AgentAction[]
+					taunt?: string | null
+					state?: { phase?: string; matchId?: string }
+					agent?: AgentStatus
+					error?: string
+				}
+				if (!res.ok || !data.success) {
+					if (!opts?.silent && data.error) {
+						addFeed(`Nova: ${data.error}`)
+					}
+					return
+				}
+				const actions = data.actions ?? []
+				if (actions.length) {
+					for (const a of actions) {
+						addLog({
+							label: a.label || `Nova ${a.type}`,
+							hash: a.hash,
+							status: "success",
+						})
+						if (a.taunt) addFeed(`Nova: ${a.taunt}`)
+					}
+					if (data.agent) setAgentStatus(data.agent)
+					await refreshMatch(id)
+				} else if (data.taunt && data.state?.phase === "Finished") {
+					const key = `${id.toString()}:finished`
+					if (agentEndTauntKeyRef.current !== key) {
+						agentEndTauntKeyRef.current = key
+						addFeed(`Nova: ${data.taunt}`)
+					}
+					if (data.agent) setAgentStatus(data.agent)
+				}
+			} catch {
+				// transient network/RPC error: polling will retry
+			} finally {
+				agentTickBusyRef.current = false
+			}
+		},
+		[addFeed, addLog, refreshMatch],
 	)
 
 	// ---------- wallet actions ----------
@@ -301,7 +502,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			walletRef.current = w
 			setStage("lobby")
 		} catch (e) {
-			setWalletError(e instanceof Error ? e.message : String(e))
+			setWalletError(errorText(e))
 		} finally {
 			setWalletBusy(false)
 		}
@@ -323,7 +524,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			}
 			setStage("lobby")
 		} catch (e) {
-			setWalletError(e instanceof Error ? e.message : String(e))
+			setWalletError(errorText(e))
 		} finally {
 			setWalletBusy(false)
 		}
@@ -338,7 +539,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			walletRef.current = w
 			setStage("lobby")
 		} catch (e) {
-			setWalletError(e instanceof Error ? e.message : String(e))
+			setWalletError(errorText(e))
 		} finally {
 			setWalletBusy(false)
 		}
@@ -364,6 +565,9 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		setProof(null)
 		setError(null)
 		respondedKeyRef.current = null
+		setAgentFeed([])
+		agentInMatchRef.current = false
+		agentEndTauntKeyRef.current = null
 	}
 
 	async function handleFaucet() {
@@ -414,11 +618,131 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			}
 			await refreshBalances()
 		} catch (e) {
-			const msg = e instanceof Error ? e.message : String(e)
+			const msg = errorText(e)
 			setError(msg)
 			setProof({ kind: "error", text: msg })
 		} finally {
 			setFaucetBusy(false)
+		}
+	}
+
+	async function handleChallengeAgent() {
+		if (!wallet || busy || agentBusy) return
+		if (!agentStatus?.configured) {
+			setError(
+				agentStatus?.error ||
+					"Commander Nova's server wallet is not configured. Set AGENT_SECRET on the server.",
+			)
+			return
+		}
+		const stake = Number(stakeAmount)
+		const timeout = Number(timeoutSec)
+		if (!Number.isFinite(stake) || stake <= 0) {
+			setError(`Stake must be a positive ${asset} amount`)
+			return
+		}
+		if (!Number.isFinite(timeout) || timeout <= 0) {
+			setError("Timeout must be a positive number of seconds")
+			return
+		}
+		const x402Secret = wallet.getX402Secret?.()
+		if (!x402Secret) {
+			setError(
+				"x402 agent entry requires an Ed25519 wallet key (browser keypair fallback). Passkey smart-account wallets cannot sign the x402 exact payment yet — switch to the browser keypair wallet, or use Judge Mode.",
+			)
+			return
+		}
+		setAgentBusy(true)
+		setError(null)
+		setAgentFeed([])
+		agentEndTauntKeyRef.current = null
+		try {
+			const x402Res = await postWithX402<{
+				success?: boolean
+				matchId?: string
+				createTx?: string
+				stakeDisplay?: string
+				asset?: string
+				taunt?: string
+				agent?: AgentStatus
+				error?: string
+			}>(
+				"/api/agent/start",
+				{
+					player: wallet.address,
+					stakeAmount: stake,
+					asset,
+					timeout,
+					persona: agentPersona,
+				},
+				x402Secret,
+			)
+			const data = x402Res.data
+			if (x402Res.status !== 200 || !data.success || !data.matchId) {
+				throw new Error(
+					data.error ||
+						`x402 entry failed (${x402Res.status}${x402Res.settlement?.errorReason ? `: ${x402Res.settlement.errorReason}` : ""})`,
+				)
+			}
+			if (x402Res.settlement?.transaction) {
+				addLog({
+					label: `x402 entry fee · ${agentStatus?.entry?.amountDisplay ?? "0.001"} USDC paid to ${data.agent?.name ?? "Nova"}`,
+					hash: x402Res.settlement.transaction,
+					status: "success",
+				})
+				setProof({
+					kind: "verified",
+					text: "x402 entry fee settled on Stellar",
+					hash: x402Res.settlement.transaction,
+				})
+			}
+			const id = BigInt(data.matchId)
+			addLog({
+				label: `${data.agent?.name ?? "Nova"} created match #${id.toString()} & escrowed ${data.stakeDisplay ?? stakeAmount} ${data.asset ?? asset}`,
+				hash: data.createTx,
+				status: "success",
+			})
+			if (data.taunt) addFeed(`Nova: ${data.taunt}`)
+			if (data.agent) setAgentStatus(data.agent)
+			// The x402 fee settles just before the HTTP response is sent, so
+			// re-read the agent status to show her updated wallet balance.
+			void fetch("/api/agent/status")
+				.then((r) => (r.ok ? (r.json() as Promise<AgentStatus>) : null))
+				.then((st: AgentStatus | null) => {
+					if (st?.configured) setAgentStatus(st)
+				})
+				.catch(() => {})
+			rememberMatch(id)
+			setMatchId(id)
+			matchIdRef.current = id
+			setState(null)
+			setBoard(null)
+			boardRef.current = null
+			setMyShips(null)
+			setShips(blankShips())
+			respondedKeyRef.current = null
+			agentInMatchRef.current = true
+
+			const joinRes = await withTx(
+				`Join Nova's match #${id.toString()} & escrow ${stakeAmount} ${asset}`,
+				() => joinMatch(wallet, id),
+			)
+			if (!joinRes.success) {
+				setJoinId(id.toString())
+				setStage("lobby")
+				throw new Error(
+					`Nova created match #${id.toString()}, but joining failed: ${joinRes.error ?? "unknown"}. Open match #${id.toString()} from the lobby to retry joining.`,
+				)
+			}
+			const s = await refreshMatch(id)
+			setShips(blankShips())
+			setStage(s?.phase.tag === "Open" ? "match" : "setup")
+		} catch (e) {
+			const msg = errorText(e)
+			setError(msg)
+			setProof({ kind: "error", text: msg })
+		} finally {
+			setAgentBusy(false)
 		}
 	}
 
@@ -469,6 +793,10 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			setMatchId(id)
 			matchIdRef.current = id
 			setState(s)
+			const agentAddr = agentAddressRef.current
+			agentInMatchRef.current = Boolean(
+				agentAddr && (s.player_a === agentAddr || s.player_b === agentAddr),
+			)
 			rememberMatch(id)
 			respondedKeyRef.current = null
 			const b = await loadBoard(id, wallet.address)
@@ -491,7 +819,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				setStage("match")
 			}
 		} catch (e) {
-			setError(e instanceof Error ? e.message : String(e))
+			setError(errorText(e))
 		}
 	}
 
@@ -513,7 +841,21 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		const tick = async () => {
 			try {
 				const s = await getMatch(matchId)
-				if (!cancelled) setState(s)
+				if (!cancelled) {
+					setState(s)
+					const agentAddr = agentAddressRef.current
+					agentInMatchRef.current = Boolean(
+						agentAddr && (s.player_a === agentAddr || s.player_b === agentAddr),
+					)
+					if (
+						agentInMatchRef.current &&
+						!busyRef.current &&
+						s.phase.tag !== "Finished" &&
+						s.phase.tag !== "Cancelled"
+					) {
+						void triggerAgent(matchId, { silent: true })
+					}
+				}
 			} catch {
 				// transient RPC errors: keep polling
 			}
@@ -524,7 +866,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			cancelled = true
 			if (timer) clearTimeout(timer)
 		}
-	}, [wallet, matchId, stage])
+	}, [wallet, matchId, stage, triggerAgent])
 
 	// ---------- setup ----------
 
@@ -537,7 +879,6 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			boardRef.current = b
 			setBoard(b)
 			setMyShips(ships)
-			setStage("match")
 			const s = state ?? (await refreshMatch(matchId))
 			if (
 				s &&
@@ -547,10 +888,15 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 				const res = await withTx("Commit board root", () =>
 					commitBoard(wallet, matchId, b),
 				)
-				if (res.success) await refreshMatch(matchId)
+				if (!res.success) return
+				await refreshMatch(matchId)
+				setStage("match")
+				void triggerAgent(matchId)
+				return
 			}
+			setStage("match")
 		} catch (e) {
-			setError(e instanceof Error ? e.message : String(e))
+			setError(errorText(e))
 		}
 	}
 
@@ -567,6 +913,7 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			setShips(blankShips())
 			setStage("setup")
 		}
+		void triggerAgent(matchId)
 	}
 
 	async function handleCommit() {
@@ -587,7 +934,10 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		const res = await withTx("Commit board root", () =>
 			commitBoard(wallet, matchId!, b!),
 		)
-		if (res.success) await refreshMatch(matchId)
+		if (res.success) {
+			await refreshMatch(matchId)
+			void triggerAgent(matchId)
+		}
 	}
 
 	async function handleFire(index: number) {
@@ -601,7 +951,10 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 			if (r.success) await refreshMatch(matchId)
 			return r
 		})
-		if (res.success) beep(95, 0.2, "sawtooth", 0.04)
+		if (res.success) {
+			beep(95, 0.2, "sawtooth", 0.04)
+			void triggerAgent(matchId)
+		}
 	}
 
 	const autoRespond = useCallback(
@@ -629,9 +982,15 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 					return r
 				},
 			)
-			if (res.success && s.moves.length > 0) beep(520, 0.1, "sine", 0.05)
+			if (res.success) {
+				if (s.moves.length > 0) beep(520, 0.1, "sine", 0.05)
+				void triggerAgent(id)
+			} else {
+				// Allow the polling refresh to retry a transient submit failure.
+				respondedKeyRef.current = null
+			}
 		},
-		[refreshMatch, withTx],
+		[refreshMatch, triggerAgent, withTx],
 	)
 
 	useEffect(() => {
@@ -689,7 +1048,10 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		const res = await withTx("Reveal fleet & settle", () =>
 			revealBoard(wallet, matchId!, b!),
 		)
-		if (res.success) await refreshMatch(matchId)
+		if (res.success) {
+			await refreshMatch(matchId)
+			void triggerAgent(matchId)
+		}
 	}
 
 	async function handleClaimTimeout() {
@@ -721,9 +1083,26 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 		setProof(null)
 		setError(null)
 		respondedKeyRef.current = null
+		setAgentFeed([])
+		agentInMatchRef.current = false
+		agentEndTauntKeyRef.current = null
 	}
 
 	// ---------- render ----------
+
+	const agentPersonas: AgentPersonaInfo[] =
+		agentStatus?.personas && agentStatus.personas.length
+			? agentStatus.personas
+			: [
+					{ id: "cautious", label: "Cautious", blurb: "Checkerboard hunt, polite taunts." },
+					{ id: "aggressive", label: "Aggressive", blurb: "Finishes ships fast, smug taunts." },
+					{ id: "bluffer", label: "Bluffer", blurb: "Unpredictable opening, dramatic reactions." },
+				]
+	const selectedAgentPersona =
+		agentPersonas.find((p) => p.id === agentPersona) ?? agentPersonas[0]
+	const agentRecordText = agentStatus?.record
+		? `${agentStatus.record.wins}W-${agentStatus.record.losses}L`
+		: "0W-0L"
 
 	if (restoring) {
 		return (
@@ -961,6 +1340,123 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 								</p>
 							</div>
 							<div className="card" style={{ display: "grid", gap: 8 }}>
+								<div className="nova">
+									<div className="av">N</div>
+									<div>
+										<h2 style={{ fontSize: 18, margin: 0 }}>
+											{agentStatus?.name ?? "Commander Nova"}{" "}
+											<span className="pill">TESTNET AGENT</span>
+										</h2>
+										{agentStatus?.configured ? (
+											<div className="on">
+												● REAL WALLET {shortAddr(agentStatus.address ?? "")} ·{" "}
+												{agentStatus.balances?.USDC ?? "…"} USDC ·{" "}
+												{agentStatus.balances?.XLM ?? "…"} XLM · record{" "}
+												{agentRecordText} ({agentStatus.recordScope ?? "unknown"})
+											</div>
+										) : (
+											<div className="on" style={{ color: "var(--od-hit)" }}>
+												● AGENT NOT CONFIGURED ON SERVER
+											</div>
+										)}
+									</div>
+								</div>
+								<label className="on">Nova persona</label>
+								<div className="stats">
+									{agentPersonas.map((p) => (
+										<button
+											key={p.id}
+											className="pill od-mute"
+											style={{
+												cursor: "pointer",
+												borderColor:
+													agentPersona === p.id
+														? "var(--od-amber)"
+														: undefined,
+												color:
+													agentPersona === p.id
+														? "var(--od-amber)"
+														: undefined,
+											}}
+											aria-pressed={agentPersona === p.id}
+											onClick={() => setAgentPersona(p.id)}
+										>
+											{p.label.toUpperCase()}
+										</button>
+									))}
+								</div>
+								<p className="on" style={{ margin: 0 }}>
+									{selectedAgentPersona?.blurb}{" "}
+									{agentStatus?.trashTalkSample
+										? `“${agentStatus.trashTalkSample}”`
+										: ""}
+								</p>
+								{agentStatus?.recentMatches?.length ? (
+									<p className="on" style={{ margin: 0 }}>
+										On-chain record scan ({agentStatus.matchesScanned ?? 0} matches):
+										{agentStatus.recentMatches
+											.slice(0, 3)
+											.map(
+												(m) =>
+													` #${m.id} ${m.phase}${
+														m.agentWon === true
+															? " (win)"
+															: m.agentWon === false
+																? " (loss)"
+																: ""
+														} vs ${m.opponent ?? "—"}`,
+													)
+											.join(" ·")}
+									</p>
+								) : null}
+								{!agentStatus?.configured ? (
+									<p style={{ margin: 0, fontSize: 12, color: "var(--od-hit)" }}>
+										{agentStatus?.error ??
+											"Commander Nova's server wallet is not configured."}{" "}
+										Set <code>AGENT_SECRET</code> (testnet-only) in server env.
+									</p>
+								) : null}
+								<button
+									className="btn"
+									disabled={
+										busy ||
+										agentBusy ||
+										agentStatusBusy ||
+										!agentStatus?.configured ||
+										wallet?.kind !== "browser"
+									}
+									onClick={() => void handleChallengeAgent()}
+								>
+									{agentBusy
+										? "Nova is setting up the match…"
+										: `Challenge ${agentStatus?.name ?? "Nova"} · x402 ${agentStatus?.entry?.amountDisplay ?? "0.001"} USDC + stake ${stakeAmount} ${asset}`}
+								</button>
+								<p className="on" style={{ margin: 0 }}>
+									<b>x402 paid entry:</b>{" "}
+									{agentStatus?.entry?.amountDisplay ?? "0.001"} testnet USDC
+									settled on Stellar to {shortAddr(agentStatus?.entry?.payTo ?? agentStatus?.address ?? "")}{" "}
+									through the OpenZeppelin testnet facilitator. Your browser
+									keypair signs the USDC payment locally; the settlement tx hash
+									appears in the tx log.
+								</p>
+								{wallet?.kind !== "browser" ? (
+									<p style={{ margin: 0, fontSize: 12, color: "var(--od-hit)" }}>
+										x402 entry needs an Ed25519 wallet key to sign the payment.
+										Passkey smart-account wallets cannot sign x402 exact
+										payments yet — switch to the browser keypair fallback (or
+										use Judge Mode).
+									</p>
+								) : null}
+								<p className="on" style={{ margin: 0 }}>
+									Nova is a real Stellar testnet player with her own keypair: she
+									creates the match, escrows the same {asset} stake, commits a
+									SHA-256 Merkle root, answers every shot with an on-chain
+									opening, fires with a probability-map strategy, reveals, and
+									collects the pot in her own wallet. Uses the stake asset,
+									amount and timeout above.
+								</p>
+							</div>
+							<div className="card" style={{ display: "grid", gap: 8 }}>
 								<h2 style={{ fontSize: 18 }}>Join a match</h2>
 								<input
 									className="od-input"
@@ -1016,6 +1512,10 @@ export function ChainPlay({ onExit }: { onExit: () => void }) {
 							onCancel={() => void handleCancel()}
 							onRetryRespond={retryRespond}
 							onNewMatch={resetToLobby}
+							agentStatus={agentStatus}
+							agentFeed={agentFeed}
+							agentRecordText={agentRecordText}
+							onRefreshAgent={() => void refreshAgentStatus()}
 							onPlaySound={(kind) => {
 								if (kind === "hit") {
 									boom()
@@ -1131,6 +1631,10 @@ function ChainMatchView({
 	onCancel,
 	onRetryRespond,
 	onNewMatch,
+	agentStatus,
+	agentFeed,
+	agentRecordText,
+	onRefreshAgent,
 	onPlaySound,
 }: {
 	wallet: ChainWallet
@@ -1150,6 +1654,10 @@ function ChainMatchView({
 	onCancel: () => void
 	onRetryRespond: () => void
 	onNewMatch: () => void
+	agentStatus: AgentStatus | null
+	agentFeed: AgentFeedEntry[]
+	agentRecordText: string
+	onRefreshAgent: () => void
 	onPlaySound: (kind: "hit" | "miss") => void
 }) {
 	const me = wallet.address
@@ -1322,6 +1830,45 @@ function ChainMatchView({
 					)}
 				</div>
 			</div>
+
+			{agentStatus?.configured &&
+			agentStatus.address &&
+			(state.player_a === agentStatus.address ||
+				state.player_b === agentStatus.address) ? (
+				<div className="card" style={{ display: "grid", gap: 8 }}>
+					<div className="nova">
+						<div className="av">N</div>
+						<div>
+							<div>
+								<b>{agentStatus.name ?? "Commander Nova"}</b>{" "}
+								<span className="pill">REAL TESTNET AGENT</span>
+							</div>
+							<div className="on">
+								● WALLET {shortAddr(agentStatus.address)} ·{" "}
+								{agentStatus.balances?.USDC ?? "…"} USDC ·{" "}
+								{agentStatus.balances?.XLM ?? "…"} XLM · record{" "}
+								{agentRecordText} ({agentStatus.recordScope ?? "unknown"})
+							</div>
+						</div>
+					</div>
+					<div className="feed" aria-live="polite">
+						{agentFeed.length ? (
+							agentFeed.map((f) => <p key={f.id}>{f.text}</p>)
+						) : (
+							<p>
+								<em>NOVA</em> Watching the board. Every move is a real testnet tx.
+							</p>
+						)}
+					</div>
+					<button
+						className="btn ghost"
+						disabled={busy}
+						onClick={onRefreshAgent}
+					>
+						Refresh Nova wallet balance
+					</button>
+				</div>
+			) : null}
 
 			{state.phase.tag === "Open" && !participant ? (
 				<div className="card" style={{ display: "grid", gap: 8 }}>

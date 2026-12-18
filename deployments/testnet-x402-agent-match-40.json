@@ -1,0 +1,471 @@
+{
+  "step": "4-x402-agent-entry",
+  "network": "testnet",
+  "matchId": "40",
+  "description": "Browser (keypair fallback player wallet) entered a paid Commander Nova match through the x402-paywalled POST /api/agent/start. The browser received HTTP 402 with PAYMENT-REQUIRED, signed an exact Stellar USDC payment for 0.001 USDC, and retried; the server verified and settled via the OpenZeppelin testnet facilitator, then Commander Nova created match #40. Full match played in the browser UI to Finished with both reveals and payout.",
+  "gameContract": "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2",
+  "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "assetSymbol": "USDC",
+  "x402": {
+    "endpoint": "POST /api/agent/start",
+    "unpaidStatus": 402,
+    "amount": "10000",
+    "amountDisplay": "0.001",
+    "network": "stellar:testnet",
+    "facilitator": "https://channels.openzeppelin.com/x402/testnet",
+    "settlementTx": "ca99dd1490300fec8203cb83b1a053b3fb5f34406959060793ba4cf3c6351dc6"
+  },
+  "playerWallet": "GCB5U7YTEQ3R3VCFQ7XQPI4FFSSXAQ4RBZIPRFIPMXMBTFPNMTYBOK4U",
+  "playerWalletMode": "browser keypair fallback (clearly labelled; not a passkey smart account \u2014 passkey smart accounts cannot yet sign x402 exact payments)",
+  "faucetTx": "d224d3534eab4a82c9e677bd40e561284ace4d3b468dee1f14e21ddbba6c972f",
+  "agentWallet": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+  "stake": "10000000",
+  "stakeDisplay": "1",
+  "persona": "aggressive",
+  "startedAt": "2026-12-18T07:26:40.176Z",
+  "finishedAt": "2026-12-18T07:35:38.145Z",
+  "finalState": {
+    "phase": "Finished",
+    "winner": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+    "hitsAgent": 5,
+    "hitsPlayer": 7,
+    "moveCount": 47,
+    "revealedA": true,
+    "revealedB": true,
+    "payout": "agent won 2 USDC pot"
+  },
+  "agentRecord": {
+    "wins": 3,
+    "losses": 2,
+    "played": 5,
+    "unfinished": 7,
+    "cancelled": 0
+  },
+  "agentBalancesAfter": {
+    "USDC": "6.903",
+    "XLM": "9995.0719185",
+    "USDC_raw": "69030000",
+    "XLM_raw": "99950719185"
+  },
+  "txCount": 104,
+  "transactions": [
+    {
+      "text": "\u2713 Add testnet USDC trustline \u00b7 a1a7247377\u2026 \u2197",
+      "hash": "a1a7247377c1ddc07985d142db0ef55b960cc655bc91df2f072e5c4af3bfea8b"
+    },
+    {
+      "text": "\u2713 Testnet USDC faucet \u00b7 5 USDC \u00b7 d224d3534e\u2026 \u2197",
+      "hash": "d224d3534eab4a82c9e677bd40e561284ace4d3b468dee1f14e21ddbba6c972f"
+    },
+    {
+      "text": "\u2713 x402 entry fee \u00b7 0.001 USDC paid to Commander Nova \u00b7 ca99dd1490\u2026 \u2197",
+      "hash": "ca99dd1490300fec8203cb83b1a053b3fb5f34406959060793ba4cf3c6351dc6"
+    },
+    {
+      "text": "\u2713 Commander Nova created match #40 & escrowed 1 USDC \u00b7 fbf9107006\u2026 \u2197",
+      "hash": "fbf9107006f8e1ca38c994346e095590d1da1225b09f4ba0c440b868d7e966aa"
+    },
+    {
+      "text": "\u2713 Join Nova's match #40 & escrow 1 USDC \u00b7 6400b0a783\u2026 \u2197",
+      "hash": "6400b0a7836b7c0c88e70a92a5aaa989a80d4fe03a3204d030a98bc12f325ed9"
+    },
+    {
+      "text": "\u2713 Commit board root \u00b7 b4cc5da085\u2026 \u2197",
+      "hash": "b4cc5da085cbcc8d6ae16dafdaf3b61fa4a61a4835a636231cca34e6e27f9bcc"
+    },
+    {
+      "text": "\u2713 Nova committed board root (match #40) \u00b7 7f8ec07b2a\u2026 \u2197",
+      "hash": "7f8ec07b2ae93fb92fe3de52f8e91d68d1bfb296f141d8e9609e5a959cc42b43"
+    },
+    {
+      "text": "\u2713 Nova fired at C3 \u00b7 9645f0a6ef\u2026 \u2197",
+      "hash": "9645f0a6efea7b89b06909fe0722585175e99279f0eddeb16da6547578eaaaa0"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (C3) \u00b7 79cd90d630\u2026 \u2197",
+      "hash": "79cd90d630e41498170b3739306eb10d2f85783822df078e37bb430430e5d928"
+    },
+    {
+      "text": "\u2713 Fire at A1 \u00b7 30ddbdadd7\u2026 \u2197",
+      "hash": "30ddbdadd7ea387267249935ffa2fda568a6d831e15d746d94dd1ce63e8e3093"
+    },
+    {
+      "text": "\u2713 Nova opened A1 (miss) \u00b7 6541cba2e5\u2026 \u2197",
+      "hash": "6541cba2e5251344ac8db55c9e9885bf783a03806d2c9eb93fcb815d0eadf505"
+    },
+    {
+      "text": "\u2713 Nova fired at D3 \u00b7 207f49aa1a\u2026 \u2197",
+      "hash": "207f49aa1ac399c3778f715de80e8bc33e45ea9a695978e6f6791f833568dc01"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (D3) \u00b7 6e73e0097e\u2026 \u2197",
+      "hash": "6e73e0097ed58b9f227d0154697be7a9d6bd82c912a4b1f8471987e719c3d6e8"
+    },
+    {
+      "text": "\u2713 Fire at B1 \u00b7 3588164448\u2026 \u2197",
+      "hash": "35881644481ba74362206325b136e2b501ccd46ee0c003214c5fc71f42864819"
+    },
+    {
+      "text": "\u2713 Nova opened B1 (hit) \u00b7 2108798918\u2026 \u2197",
+      "hash": "21087989186d8e3209d09136344de164ad723287ed0b9fa331b4eea67cef7d57"
+    },
+    {
+      "text": "\u2713 Nova fired at C2 \u00b7 65327df622\u2026 \u2197",
+      "hash": "65327df6229a6179c69c75361a628593202c845073c3408a91fd7297f0b29aae"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (C2) \u00b7 fe0a877d53\u2026 \u2197",
+      "hash": "fe0a877d53225be13db3229dff92ee6a0046f7a22b0df48b8295b6fe27c16a1f"
+    },
+    {
+      "text": "\u2713 Fire at C1 \u00b7 4ef8a12eea\u2026 \u2197",
+      "hash": "4ef8a12eea3d594c0994a553e1c364c52ec6c79b02eb5ec297a0e48ce7c11b30"
+    },
+    {
+      "text": "\u2713 Nova opened C1 (hit) \u00b7 e4cc4280e3\u2026 \u2197",
+      "hash": "e4cc4280e31a00bcdfceb3afdf49e7a12928d00a3b59c3bed252fd9d1ef27a7d"
+    },
+    {
+      "text": "\u2713 Nova fired at C4 \u00b7 a53d58c04f\u2026 \u2197",
+      "hash": "a53d58c04fea54ff4f28127de51bca5846efa89b17f78a79fbc022e73af70c59"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (C4) \u00b7 3eb1e554fd\u2026 \u2197",
+      "hash": "3eb1e554fd7df1bceae872b332b4f3ef97d7a02f7b114f50a4b11440a0719fd2"
+    },
+    {
+      "text": "\u2713 Fire at D1 \u00b7 9529df5968\u2026 \u2197",
+      "hash": "9529df5968991485fac9bf6ac0bd822ec9f7244c91015cfdde95432d21d2ef4f"
+    },
+    {
+      "text": "\u2713 Nova opened D1 (hit) \u00b7 f8289dfb80\u2026 \u2197",
+      "hash": "f8289dfb802a151f7bff1013e3dc55439c38f51eb1fdbdb1e3fd3990b00d5817"
+    },
+    {
+      "text": "\u2713 Nova fired at C1 \u00b7 220b3a20b1\u2026 \u2197",
+      "hash": "220b3a20b1df178c7b8a1cc08fa3ca8ee11ca34c6e3595d3a4f10c814f1b1d00"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (C1) \u00b7 281969971f\u2026 \u2197",
+      "hash": "281969971f66fca9a64790067e0ec85692a66a231c72ed6d6793d55720ef91cb"
+    },
+    {
+      "text": "\u2713 Fire at E1 \u00b7 2b351ab735\u2026 \u2197",
+      "hash": "2b351ab735ca86b7a9e52bff48866dd475eaf211f19b0ea92596499d6fdf78db"
+    },
+    {
+      "text": "\u2713 Nova opened E1 (miss) \u00b7 c19b2af902\u2026 \u2197",
+      "hash": "c19b2af902f44cc4d0794b2ceb81ff5401d84bc1b9ab6353929e8e4c266520af"
+    },
+    {
+      "text": "\u2713 Nova fired at B3 \u00b7 eb216b7f93\u2026 \u2197",
+      "hash": "eb216b7f93455c269ae625e639e0cb6c47d8a4808e356e455916a70d3a78f6f0"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (B3) \u00b7 13ab027cad\u2026 \u2197",
+      "hash": "13ab027cad57519773ad4ab8f5ff7f99a2a08f42f7399fc06c06e58663cdea4d"
+    },
+    {
+      "text": "\u2713 Fire at F1 \u00b7 4ae25cdf64\u2026 \u2197",
+      "hash": "4ae25cdf64cea8d3687b26958b1da27bf2bbd3cbd80ed78112f006eac886f6bf"
+    },
+    {
+      "text": "\u2713 Nova opened F1 (miss) \u00b7 8959f9f7b4\u2026 \u2197",
+      "hash": "8959f9f7b492403470d788be6d594c27cb3695cfe45cf07f1b36f4cc52938340"
+    },
+    {
+      "text": "\u2713 Nova fired at A3 \u00b7 fce1ab8506\u2026 \u2197",
+      "hash": "fce1ab85062f396ef5b2320609269a5366e214618fb9b1544a7cf2523c6c47ce"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (A3) \u00b7 ae9d21bace\u2026 \u2197",
+      "hash": "ae9d21bacea266501e50e5392e3d561ad611bbaf12a21085dfa8fb83664cc518"
+    },
+    {
+      "text": "\u2713 Fire at A2 \u00b7 d6088fd3e8\u2026 \u2197",
+      "hash": "d6088fd3e82e7c7dca7a33d8ad88501f0fdad33e97f8920d19dff4d5cc11eb57"
+    },
+    {
+      "text": "\u2713 Nova opened A2 (miss) \u00b7 47d8ae7987\u2026 \u2197",
+      "hash": "47d8ae7987d34e19a17630d31b3106ab6bfe9de090638de85ad90a5438708d27"
+    },
+    {
+      "text": "\u2713 Nova fired at B2 \u00b7 f253973a19\u2026 \u2197",
+      "hash": "f253973a193181b96cfdbfa9386372e68860012502ba118f1689f149cce8cd07"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (B2) \u00b7 b45d2628de\u2026 \u2197",
+      "hash": "b45d2628de1b6e29f4ca2ed19bcc5e731ecdde78d1d0e5920eeb536819579854"
+    },
+    {
+      "text": "\u2713 Fire at B2 \u00b7 44394bf21b\u2026 \u2197",
+      "hash": "44394bf21bd947e15f22712293b5a98b2ed0692ecfa855bff9b1cc1f11b87acd"
+    },
+    {
+      "text": "\u2713 Nova opened B2 (miss) \u00b7 4dcc9759f0\u2026 \u2197",
+      "hash": "4dcc9759f0dae193259556c3293645b3b73301af0fe3efb08f9297a452c57553"
+    },
+    {
+      "text": "\u2713 Nova fired at E4 \u00b7 e41fe1565c\u2026 \u2197",
+      "hash": "e41fe1565cbc1e6bbd25dd75535a7bb6ddd9978d1fa340986dffba45ca550885"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (E4) \u00b7 3f8d74cff8\u2026 \u2197",
+      "hash": "3f8d74cff87f06a00cca6e95271388b2b1ce3073e7bd47bdb01f410fe739619d"
+    },
+    {
+      "text": "\u2713 Fire at C2 \u00b7 6a316da080\u2026 \u2197",
+      "hash": "6a316da0800c9943c5fc05b2d50a1ed8a60fa081bc6f12e82a98498b3600ca95"
+    },
+    {
+      "text": "\u2713 Nova opened C2 (miss) \u00b7 e80f6e6b42\u2026 \u2197",
+      "hash": "e80f6e6b4278aa11cf0942225b8154a7db1a086a759d157d746021d56d7dbf0b"
+    },
+    {
+      "text": "\u2713 Nova fired at B5 \u00b7 9557bc97bd\u2026 \u2197",
+      "hash": "9557bc97bdf3c9d05a37fb56c45ba224e8eec394e6c3b956705676c41f9fe853"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (B5) \u00b7 93e9e02e5a\u2026 \u2197",
+      "hash": "93e9e02e5af30a42daba7b78aa9fede506824f370e6d9ff3b40f4718a528ee0d"
+    },
+    {
+      "text": "\u2713 Fire at D2 \u00b7 9044c28d9c\u2026 \u2197",
+      "hash": "9044c28d9c86de656941eb9adebedaa243859dbdcc2df47ad6aa4335f0a11c1f"
+    },
+    {
+      "text": "\u2713 Nova opened D2 (miss) \u00b7 71d2299baf\u2026 \u2197",
+      "hash": "71d2299bafeff1737acd46d5843db52ea56d5ad837f4a0f74bbd85aa42d00368"
+    },
+    {
+      "text": "\u2713 Nova fired at D5 \u00b7 01fec92c0e\u2026 \u2197",
+      "hash": "01fec92c0e7dca486b69c9109ad539a4b2694e45775d1207fc509aa6bb603a75"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (D5) \u00b7 cd4b63311a\u2026 \u2197",
+      "hash": "cd4b63311aa3fbe0e2f484f125dd13160e78324c04fd55f2501c209e8960139a"
+    },
+    {
+      "text": "\u2713 Fire at E2 \u00b7 10c4d74d87\u2026 \u2197",
+      "hash": "10c4d74d871c1aeb731bbad7918405adaad4a6e23fdeb544cef561a7a34355e9"
+    },
+    {
+      "text": "\u2713 Nova opened E2 (hit) \u00b7 b2823d5474\u2026 \u2197",
+      "hash": "b2823d54749001754f8dc70aeab2feb1400f8a32932067b49427d68d69d8abf8"
+    },
+    {
+      "text": "\u2713 Nova fired at E2 \u00b7 51a6027093\u2026 \u2197",
+      "hash": "51a6027093a9384299b577111a9aa942acb48a6be45ae06a5ecc904154b1112f"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (E2) \u00b7 5ec3e18248\u2026 \u2197",
+      "hash": "5ec3e18248e095be40cac1d7372bb0ae5530a491dcb92668bff565c117c46051"
+    },
+    {
+      "text": "\u2713 Fire at F2 \u00b7 5e38bb2bc4\u2026 \u2197",
+      "hash": "5e38bb2bc41c6276838a86be3575a0d3ba35a473679bdb4b152003a822493727"
+    },
+    {
+      "text": "\u2713 Nova opened F2 (hit) \u00b7 1a872a1220\u2026 \u2197",
+      "hash": "1a872a1220088d9d4c84f4a0f46d9ba1cd451f1e53d5d8130472934715986b32"
+    },
+    {
+      "text": "\u2713 Nova fired at A4 \u00b7 2cba1c2662\u2026 \u2197",
+      "hash": "2cba1c2662e8e5f002c1f203dcf4ec324150e861b3cc493b8ea58b99a67bfc51"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (A4) \u00b7 17df24668b\u2026 \u2197",
+      "hash": "17df24668bce7cc7a731a07fdebb7f837a30e2f971d9f6f8112e2883e327e16b"
+    },
+    {
+      "text": "\u2713 Fire at A3 \u00b7 e619554f75\u2026 \u2197",
+      "hash": "e619554f7580f46d1eb472083c0ce2b1b7424950b1f0d4e544d9549eb26328e6"
+    },
+    {
+      "text": "\u2713 Nova opened A3 (miss) \u00b7 5afda203c0\u2026 \u2197",
+      "hash": "5afda203c024ec5879e976cf23066834f6a418748256958f0d56712d4a6ace05"
+    },
+    {
+      "text": "\u2713 Nova fired at D1 \u00b7 393bdb4903\u2026 \u2197",
+      "hash": "393bdb4903a60dd373179c9b73b57938c34e02abd588eb8a5b4937a400bd17e6"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (D1) \u00b7 1b266fdefb\u2026 \u2197",
+      "hash": "1b266fdefb5d4609a31f2f9a62acc63e25ae708c37445167401b5f80a8c4950c"
+    },
+    {
+      "text": "\u2713 Fire at B3 \u00b7 f751b1f33d\u2026 \u2197",
+      "hash": "f751b1f33dbdb5d8f1e590b61d2db085a8160f43026ef9ab09cf97e8ea0b07da"
+    },
+    {
+      "text": "\u2713 Nova opened B3 (miss) \u00b7 44e3ce60a6\u2026 \u2197",
+      "hash": "44e3ce60a6ff05d3c656ac1085b56a1099e20917454202443657194b56efecba"
+    },
+    {
+      "text": "\u2713 Nova fired at F3 \u00b7 767883654b\u2026 \u2197",
+      "hash": "767883654b5d97012b6dabe45ae4f81c19889eaf527581f9f7cf69bf17553f6f"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (F3) \u00b7 e0dc65076f\u2026 \u2197",
+      "hash": "e0dc65076f4d6f9eb27f60e2df904148bd1c85e34ef0ab3518384bf2d245b3cc"
+    },
+    {
+      "text": "\u2713 Fire at C3 \u00b7 8688818fde\u2026 \u2197",
+      "hash": "8688818fdecbd282b1f519bbefeda7d9128f9517a65425773a1f548f903b5213"
+    },
+    {
+      "text": "\u2713 Nova opened C3 (miss) \u00b7 7ac706129b\u2026 \u2197",
+      "hash": "7ac706129bed4a6e79fbbf3e434e53f97a7708c40959932b41fd94c08b3034f3"
+    },
+    {
+      "text": "\u2713 Nova fired at F5 \u00b7 e23ce7d7c4\u2026 \u2197",
+      "hash": "e23ce7d7c4abea4ceb92b81c6a914b68672f1cd35473345d5d2cea7a669aaef3"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (F5) \u00b7 93997ce4fd\u2026 \u2197",
+      "hash": "93997ce4fd4abf90916073d53029ee5175243a43cc82b2d7e1b36c32dee73016"
+    },
+    {
+      "text": "\u2713 Fire at D3 \u00b7 1aff44b459\u2026 \u2197",
+      "hash": "1aff44b459c29f18b809dd5a452dd96ab7fc441e8a973c838e76fb3ed5ef834d"
+    },
+    {
+      "text": "\u2713 Nova opened D3 (miss) \u00b7 b594b74f55\u2026 \u2197",
+      "hash": "b594b74f55ef471d36527e9430e1f36b464a968e37e9f7fea18930f298d0dc0c"
+    },
+    {
+      "text": "\u2713 Nova fired at C6 \u00b7 d24ced7726\u2026 \u2197",
+      "hash": "d24ced772649b927253464a81a8648eb061b655ae2259147ec7c396ebcc00784"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (C6) \u00b7 f9a2f268bd\u2026 \u2197",
+      "hash": "f9a2f268bdc2aef505c9c6b99033635b04aa0dda24b05f9856328e4de6ca7722"
+    },
+    {
+      "text": "\u2713 Fire at E3 \u00b7 9a505c2405\u2026 \u2197",
+      "hash": "9a505c2405c6098693b65654a4d5550a69a4f714172cbb14104a1c85a9d137d2"
+    },
+    {
+      "text": "\u2713 Nova opened E3 (miss) \u00b7 5e2bdb258b\u2026 \u2197",
+      "hash": "5e2bdb258ba91cfa75b5dd81321234661b36d7e1ad3a8c0b20fc9dbd6cc8129b"
+    },
+    {
+      "text": "\u2713 Nova fired at A1 \u00b7 e041690e48\u2026 \u2197",
+      "hash": "e041690e48306b6acaeda3c1649e230b55b17c233e8b878382995e2c7a4225a5"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (A1) \u00b7 dabff810a9\u2026 \u2197",
+      "hash": "dabff810a9779df5d4b23948bcad0175144b5a85ffa3c6fe6ce343a113bb0e83"
+    },
+    {
+      "text": "\u2713 Fire at F3 \u00b7 c227368605\u2026 \u2197",
+      "hash": "c227368605c056bd089b4d3651f4eefbcdeb3529175b2c538a9eebec5c1d1404"
+    },
+    {
+      "text": "\u2713 Nova opened F3 (miss) \u00b7 5b4d65d607\u2026 \u2197",
+      "hash": "5b4d65d607fb630ef73880354a1729e3f2b04888d67130a0b3279bb8ad5eae88"
+    },
+    {
+      "text": "\u2713 Nova fired at E6 \u00b7 f15b272c3d\u2026 \u2197",
+      "hash": "f15b272c3d3ca4cf7a486a2b946d3b7db029f9defc29f0df8d02ae7e69b51fd0"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (E6) \u00b7 d48c3e9865\u2026 \u2197",
+      "hash": "d48c3e9865e58e4f7f53549f52bbb5f9440d12bbcd6c144dbc3a7bc1608b19a2"
+    },
+    {
+      "text": "\u2715 Fire at A4 \u00b7 [object Object]",
+      "hash": null
+    },
+    {
+      "text": "\u2713 Fire at A4 \u00b7 43d93cbe4e\u2026 \u2197",
+      "hash": "43d93cbe4e18560f4d0c388ebbab14e3f82c7a3f7289a01e353fee54dcce6bdf"
+    },
+    {
+      "text": "\u2713 Nova opened A4 (miss) \u00b7 0168d4e3ee\u2026 \u2197",
+      "hash": "0168d4e3ee678347f9c9919a0e3a17138f3c6b7829ba09c4ece8d427b1d324d8"
+    },
+    {
+      "text": "\u2713 Nova fired at D6 \u00b7 e1e11b52b2\u2026 \u2197",
+      "hash": "e1e11b52b25901234a87bfa3a9a893c7c9fd63434e0fcddb57c4aa3f72ae9b4d"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (D6) \u00b7 30783c4569\u2026 \u2197",
+      "hash": "30783c4569613ffee4289e544a84b877f4a5bef8e3d3e530f65649141e341891"
+    },
+    {
+      "text": "\u2713 Fire at B4 \u00b7 f096b5cbd0\u2026 \u2197",
+      "hash": "f096b5cbd009f16977ca519d54e7f18c545eb3e60246d9434429fcba3ccf7fe5"
+    },
+    {
+      "text": "\u2713 Nova opened B4 (miss) \u00b7 4eff91e511\u2026 \u2197",
+      "hash": "4eff91e5119b4cf4bfa229045692beac3043681bede8abd89c84ca53c2f449f7"
+    },
+    {
+      "text": "\u2713 Nova fired at B6 \u00b7 d1b0548e00\u2026 \u2197",
+      "hash": "d1b0548e00ff0ee08b564f87bd16bf574b0906697afd22e95199e1ee69bd39b3"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (B6) \u00b7 91db7e19ba\u2026 \u2197",
+      "hash": "91db7e19ba651ddebbc6aefe9f4a0f160b4ab105a5a0754da97deb9c69f4b7cf"
+    },
+    {
+      "text": "\u2713 Fire at C4 \u00b7 bda1a1b99c\u2026 \u2197",
+      "hash": "bda1a1b99c6207b13245ffbac54a122c2986e221774fa9bf5c4a081c4772e3c0"
+    },
+    {
+      "text": "\u2713 Nova opened C4 (miss) \u00b7 091957c9c0\u2026 \u2197",
+      "hash": "091957c9c073d3a0b4aaf54f4d3d147ad86f90d8b7ebaf409ceea49d2d9b9895"
+    },
+    {
+      "text": "\u2713 Nova fired at F1 \u00b7 55122300cc\u2026 \u2197",
+      "hash": "55122300cc050e074d89fd1475dd51a60d18291a20c3382de98f54d226688a95"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (F1) \u00b7 29097029a2\u2026 \u2197",
+      "hash": "29097029a23aceba4964695afda263d246559a05735ce068bf47768e8193473e"
+    },
+    {
+      "text": "\u2713 Fire at D4 \u00b7 fada033166\u2026 \u2197",
+      "hash": "fada033166d635809b0dfb322c07061e2b32396d709b8793723ebbb2a5fae91f"
+    },
+    {
+      "text": "\u2713 Nova opened D4 (miss) \u00b7 1387808caa\u2026 \u2197",
+      "hash": "1387808caa41aaf58575a3b3d892888cd08e04600f5717252888e9a8c44e5708"
+    },
+    {
+      "text": "\u2713 Nova fired at E5 \u00b7 8a4ac0867d\u2026 \u2197",
+      "hash": "8a4ac0867ddbe86822ac7f6e532e307fdd4a2ba9b50dd3ac08faf1e33886b5ae"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (E5) \u00b7 1689635c56\u2026 \u2197",
+      "hash": "1689635c5688cc38e15eac4c0392bfe39fae2775b3b6bfd10b32d3f2bf053510"
+    },
+    {
+      "text": "\u2713 Fire at E4 \u00b7 8641ce280a\u2026 \u2197",
+      "hash": "8641ce280a4eaecaa7d0c62b931509c952d489150970660a401ebf88976c3bf1"
+    },
+    {
+      "text": "\u2713 Nova opened E4 (miss) \u00b7 9263d2d963\u2026 \u2197",
+      "hash": "9263d2d9639f78678fd92c67e9ee1564a1655ead64d1743b29c5a0161420f1a9"
+    },
+    {
+      "text": "\u2713 Nova fired at F6 \u00b7 1fa350c416\u2026 \u2197",
+      "hash": "1fa350c41614a29b4996f43d715c82a253dd3fc04a1e78a304279f0b3f503103"
+    },
+    {
+      "text": "\u2713 Respond with Merkle opening (F6) \u00b7 f065b7669e\u2026 \u2197",
+      "hash": "f065b7669e65e757c23617586d95c4771afe76fc33e63bcbcfe782713be9cf23"
+    },
+    {
+      "text": "\u2713 Reveal fleet & settle \u00b7 627a49c739\u2026 \u2197",
+      "hash": "627a49c739eb06556de90c5de7b2b3b9dd1527582e09f917cb4262183ee05301"
+    },
+    {
+      "text": "\u2713 Nova revealed fleet & salts \u00b7 e04d7094d4\u2026 \u2197",
+      "hash": "e04d7094d412772c1407425b658a43c18c935a07a10a4150358435d516287203"
+    }
+  ],
+  "feedSample": "Nova: Boom. Another one down. | Nova: Splash on my waters. The sea thanks you. | Nova: Water. Next shot is personal. | Nova: Missed me. Try aiming at the ships. | Nova: A splash. I'm lulling you into false confidence. | Nova: Is that your best shot? | Nova: Just warming up. | Nova: Splash on my waters. The sea thanks you. | Nova: Water. Next shot is personal. | Nova: Here's my board. No tricks, just a better aim.",
+  "notes": "One transient UI error toast appeared mid-match and was dismissed by the test harness; the match completed normally. Browser console shows the expected 402 from the initial unpaid x402 request."
+}

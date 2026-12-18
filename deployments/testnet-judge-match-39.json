@@ -1,0 +1,309 @@
+{
+  "step": "5-judge-mode",
+  "network": "testnet",
+  "matchId": "39",
+  "description": "Browser one-tap Judge Mode: clicking 'Judge mode \u00b7 one tap (testnet vs Nova)' auto-started a managed-demo-account match against Commander Nova, streamed every tx hash, and settled on Stellar testnet. No wallet or passkey in the browser.",
+  "gameContract": "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2",
+  "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "assetSymbol": "USDC",
+  "managedDemoAccount": "GBI5NNENZQ4LO2KJ7XU6IVE4ABD3GUB3UJZUDU3NCRORPEKUPMUSBX5T",
+  "agentWallet": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+  "stake": "10000000",
+  "stakeDisplay": "1",
+  "persona": "aggressive",
+  "x402Waived": true,
+  "startedAt": "2026-12-18T07:19:52.557Z",
+  "finishedAt": "2026-12-18T07:25:39.972Z",
+  "finalState": {
+    "phase": "Finished",
+    "winner": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+    "judgeWon": false,
+    "judgeHits": 6,
+    "opponentHits": 7,
+    "moveCount": 29,
+    "revealedA": true,
+    "revealedB": true
+  },
+  "balancesAfter": {
+    "managedDemoAccount": {
+      "USDC": "24.1000025",
+      "XLM": "9999.6272514",
+      "USDC_raw": "241000025",
+      "XLM_raw": "99996272514"
+    },
+    "agent": {
+      "USDC": "5.902",
+      "XLM": "9995.4299976",
+      "USDC_raw": "59020000",
+      "XLM_raw": "99954299976"
+    }
+  },
+  "agentRecord": {
+    "wins": 2,
+    "losses": 2,
+    "played": 4,
+    "unfinished": 7,
+    "cancelled": 0
+  },
+  "txCount": 64,
+  "transactions": [
+    {
+      "label": "\u2713 JUDGE Judge Demo Account joined match #39 & escrowed 1 USDC \u00b7 193ba324aa\u2026 \u2197",
+      "hash": "193ba324aa1d8802fa8818c9ea93254c69bc37addaa0c3a1da66458182e19611"
+    },
+    {
+      "label": "\u2713 NOVA Commander Nova created match #39 & escrowed 1 USDC \u00b7 953d193bcf\u2026 \u2197",
+      "hash": "953d193bcf6c44216499e0c344f3e975792c3ceaa54b68cc64fd3d05b7b006e2"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at C3 \u00b7 4376813503\u2026 \u2197",
+      "hash": "4376813503ee3d83cb9bf87e2bba2bd43fcd9d9e696fab1fe156fbce986688ca"
+    },
+    {
+      "label": "\u2713 NOVA Nova committed board root (match #39) \u00b7 659530b052\u2026 \u2197",
+      "hash": "659530b0520166930f3944fc5d51fb603155ac425fc9bb2402df66299f7e187f"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account committed board root (match #39) \u00b7 5ee37815a1\u2026 \u2197",
+      "hash": "5ee37815a125d9b2376e08177a8d486fa72931d0d23d8e7c9544d2851f8ca0a5"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened C3 (miss) \u00b7 1b9fb1d03a\u2026 \u2197",
+      "hash": "1b9fb1d03a4c30463012b2e888fa21e54c7e360da33790aeb20aec0f40daeeb5"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at D4 \u00b7 af53c47bd9\u2026 \u2197",
+      "hash": "af53c47bd979bbae44bf01ea9e3315ac3d3fffa713f34f2045f9a625a2690216"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened C3 (hit) \u00b7 a3f55c4d90\u2026 \u2197",
+      "hash": "a3f55c4d90f3eb83a1e5061d286afac3e195306aafbdb2f8ed492321deca454a"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at C3 \u00b7 907b31f7de\u2026 \u2197",
+      "hash": "907b31f7de0dbcba1dba79e058a8f7f4fbc06ef785252e32aef0b8756036790d"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened D4 (miss) \u00b7 9d3d0014e2\u2026 \u2197",
+      "hash": "9d3d0014e2384f438d41a411aa63516840f6c73a92fe6de76148ed6f7885fce3"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at B2 \u00b7 62fe73b7fc\u2026 \u2197",
+      "hash": "62fe73b7fc112910cf829f50cbf6747b9d529e658204979e2595ddea26ffd0b9"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened D3 (hit) \u00b7 25fbf49244\u2026 \u2197",
+      "hash": "25fbf492449be03159c06453856ef98201c3b2b6df6ba2e7bff1e7d468ee53f0"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at D3 \u00b7 4f3e86f18d\u2026 \u2197",
+      "hash": "4f3e86f18d8d0a2dda175a0d9945343aae85c5d5ed1c9ff861b0602e52754276"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened B2 (hit) \u00b7 5a2ab56d54\u2026 \u2197",
+      "hash": "5a2ab56d54a56c98ec4bf0c82ff41dfd701e62d176e804258d1e7e42c497228d"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at C2 \u00b7 716635de22\u2026 \u2197",
+      "hash": "716635de22da1b44d9230516e34d2c7d4a7b34690c9d7c5bc1a254501f82a4e7"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened B3 (miss) \u00b7 2070d5a5f3\u2026 \u2197",
+      "hash": "2070d5a5f3c9a76e0e9fa78f0ea4fe70d925458214a2f104aeeeeebeabe0cfa1"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at B3 \u00b7 1842b80b9f\u2026 \u2197",
+      "hash": "1842b80b9f741c606bdb78d0e90bab0b72772204e02c133fe02b4067862edfcf"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened C2 (miss) \u00b7 2acd481def\u2026 \u2197",
+      "hash": "2acd481defd7e203e7d55eebecce35601a0e6f45ef1b9c03b465ae12ca1fc303"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at B3 \u00b7 4ea3f28bdc\u2026 \u2197",
+      "hash": "4ea3f28bdcdfbb7e4b69c427282c0f7aabf348684d3823c1bceab2dd51ddf597"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened E3 (hit) \u00b7 81787163dc\u2026 \u2197",
+      "hash": "81787163dcae6db07a845f92527c67fa2601487860b750000262272da1603051"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at E3 \u00b7 83edb66906\u2026 \u2197",
+      "hash": "83edb669067135bfa6147be8b6f9017b6ee47f8270c91e410f4ef8b968d6fa21"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened B3 (miss) \u00b7 624a66c66f\u2026 \u2197",
+      "hash": "624a66c66f7473a93760c5caaa3eb7727f775fbf6ae8d3f4903ce6d7c1f5a5ea"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at B1 \u00b7 b0fb53f54e\u2026 \u2197",
+      "hash": "b0fb53f54eb3b2860f62f878baf7fde65c04025431af319cdb7c816ded921d15"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened C4 (miss) \u00b7 fc58c58bce\u2026 \u2197",
+      "hash": "fc58c58bce166554472574bde7c0fa909d0bbb029a43900ccfcaeb3fe3d6ca4e"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at C4 \u00b7 741015d653\u2026 \u2197",
+      "hash": "741015d653f1ebedcb83292e4c3a5e0a78e77a0ca4dcf368021ad480f59c91eb"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened B1 (hit) \u00b7 6f11567354\u2026 \u2197",
+      "hash": "6f115673546d288a5036024bcbd3970597e39e1fbcbd31ddb376fc97a6a9cd35"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at A2 \u00b7 80e9f2ac64\u2026 \u2197",
+      "hash": "80e9f2ac64bbb76b66f28e5cd51962b311b296445703516f02987a270bb2314d"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened C2 (miss) \u00b7 132e9919d9\u2026 \u2197",
+      "hash": "132e9919d9a5584a3874e1eb371b221457e8745256c91414cc124137bd611af3"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at C2 \u00b7 865bc47d59\u2026 \u2197",
+      "hash": "865bc47d596e974d58db8c9dd2a6e2c609e111b33167cc2121164b95876911a2"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened A2 (miss) \u00b7 b747028957\u2026 \u2197",
+      "hash": "b7470289576be03655cf4959c0ff17b86a3071fc6977a903eded5b1094ed056b"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at C5 \u00b7 21b86960a3\u2026 \u2197",
+      "hash": "21b86960a386cf701329c776b39d0dd70503ebf4ac63c478246e6c0a13fae38d"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened E2 (hit) \u00b7 cec64effc5\u2026 \u2197",
+      "hash": "cec64effc56466866ef20e79aaf9b04e7d420dd99f11e7022c880af638b1324f"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at E2 \u00b7 c665e1513b\u2026 \u2197",
+      "hash": "c665e1513b0c808fe662eba1965a597f8d027d804c69d1a69dc0ba4894ff97da"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened C5 (miss) \u00b7 12ae86d570\u2026 \u2197",
+      "hash": "12ae86d5708fc07f5e1afdb55a34996e33a2ac876b58866e85864f0b8fe30825"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at E3 \u00b7 e14e2ff940\u2026 \u2197",
+      "hash": "e14e2ff94022d6a285c96a7e088fbefe81b4faeee7baf7c49a59eb82dda15d3f"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened E1 (hit) \u00b7 b7db2c4bb6\u2026 \u2197",
+      "hash": "b7db2c4bb6495e7bc09e443c10398f1373633582e98c3fd49e8494ad34410741"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at E1 \u00b7 a451e25152\u2026 \u2197",
+      "hash": "a451e251524c75e79c858481605fc1cdaa9342149cf55787fd5a113bea62be45"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened E3 (hit) \u00b7 b10e5debaf\u2026 \u2197",
+      "hash": "b10e5debaf59523cf87c88913168560638cec8c6c5f657eb18c32545bd7666de"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at E2 \u00b7 065f56368e\u2026 \u2197",
+      "hash": "065f56368eb9cc69daea8e4bbca8979402238ec2ddb3cec24213ba6f810c06c1"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened E4 (miss) \u00b7 0c10bd8e1d\u2026 \u2197",
+      "hash": "0c10bd8e1d323d219afdf0e3b19cde11df02bd131fa0d9e8dc749fb0fb7c0583"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at E4 \u00b7 9f4d47c4be\u2026 \u2197",
+      "hash": "9f4d47c4be946b5cfb50743f9245cb307c07545618f55ec8906249ab20e2bd8c"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened E2 (hit) \u00b7 db9e0659df\u2026 \u2197",
+      "hash": "db9e0659dfb2f0210aaa337c0aa1defbd8e92dc38ca01011123eff5c26f29b06"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at E4 \u00b7 198341a3e8\u2026 \u2197",
+      "hash": "198341a3e86222c3263ba750f77835a7b87b28d3df072d28ed0ab4f108236436"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened D1 (miss) \u00b7 43bad7d9f7\u2026 \u2197",
+      "hash": "43bad7d9f76908d6374cab52dcc68d29401c325865caa2d60c3b4653af4fb20b"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at D1 \u00b7 ef5990a3fe\u2026 \u2197",
+      "hash": "ef5990a3fef14e44e1e4c098bcafc69b6a747272b5ddc0743f1a29bf5e8cb99e"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened E4 (miss) \u00b7 ed08e677d3\u2026 \u2197",
+      "hash": "ed08e677d3ce1ce6522343bc27af699c23fa7c845a27f39edb2f8327e7edddcd"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at E1 \u00b7 6148964291\u2026 \u2197",
+      "hash": "6148964291fa85a2aef8a1e18fdc937f5e653171ae2ee6637172c967750b7dcc"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened B5 (miss) \u00b7 3ce6735f4f\u2026 \u2197",
+      "hash": "3ce6735f4f5be20fe1b76c26397369a425b7c8e942c7c8e7ed5cf56b12109497"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at B5 \u00b7 3b1308eee7\u2026 \u2197",
+      "hash": "3b1308eee70ffceb7cd61eac2fc9e8c3a35ac61b5b2f119cecbbd89723b2df35"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened E1 (miss) \u00b7 db5a0e1187\u2026 \u2197",
+      "hash": "db5a0e118790a1fabe2af7ed47a5f33ef543b58dd6cd79146510aa2229e8fdeb"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at F3 \u00b7 32ea460985\u2026 \u2197",
+      "hash": "32ea4609850ad1e8cc5c29cbb305704d8bf85b95afba62a6c8d42b0a230aef32"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened D5 (hit) \u00b7 250776f9d4\u2026 \u2197",
+      "hash": "250776f9d4a76af9c50ad7099a989ab87e61bb04819580b667d1d1a01245a4e3"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at D5 \u00b7 77cd8c3b86\u2026 \u2197",
+      "hash": "77cd8c3b86caa8f6e53c99810b008cc5a2035f523df3efbdf6dd3d471b27a624"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened F3 (hit) \u00b7 f09db6bde2\u2026 \u2197",
+      "hash": "f09db6bde2897d9617c61eff736b66c7c1c61c7728cef4810a1fb6498d3ca7f7"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at F2 \u00b7 696a138256\u2026 \u2197",
+      "hash": "696a13825606cf59a4b9e07f306ee990fe018a867f286bcd78ef91128d4eb48d"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened D4 (miss) \u00b7 c05465c963\u2026 \u2197",
+      "hash": "c05465c9631f3e59d1780069d5a5cf1a88f40556bcd57f82af4eff8a13f33745"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at D4 \u00b7 8caf48a618\u2026 \u2197",
+      "hash": "8caf48a618f3f26e7e842598453ca311185f2dfcb5d9574f5c3e64b3cc88eebe"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened F2 (hit) \u00b7 066e1eb263\u2026 \u2197",
+      "hash": "066e1eb263584dfda1d8331dd5be93c541f6a77dd149ca3d186580a667886588"
+    },
+    {
+      "label": "\u2713 NOVA Nova fired at D2 \u00b7 dfca3c113b\u2026 \u2197",
+      "hash": "dfca3c113be8a6920898a1f381ea644824ee56c890e2942ac348fc53f0350f62"
+    },
+    {
+      "label": "\u2713 NOVA Nova opened C5 (miss) \u00b7 e608eb80cc\u2026 \u2197",
+      "hash": "e608eb80cc9c7432dad69615131852e117633af5e9d6cd96f8190ee335a15122"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account fired at C5 \u00b7 fc4b61c225\u2026 \u2197",
+      "hash": "fc4b61c225a6aea73c5025f88f64f9026be05f0f3dc9b70f6fee18a2986f05a1"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account opened D2 (hit) \u00b7 a476c7111b\u2026 \u2197",
+      "hash": "a476c7111bc53e30219cffe3e8e9d3363343533af372d3e26c8ec5097a3d018f"
+    },
+    {
+      "label": "\u2713 NOVA Nova revealed fleet & salts \u00b7 48b5d44d1f\u2026 \u2197",
+      "hash": "48b5d44d1f3fa7955b47972a08c7c55efc65347e79b1625b3936eef29192b98a"
+    },
+    {
+      "label": "\u2713 JUDGE Judge Demo Account revealed fleet & salts \u00b7 ecf2585cf7\u2026 \u2197",
+      "hash": "ecf2585cf7e77b520d9a27425402a5d8b7a790d55181ad87a8bd38970552053a"
+    }
+  ],
+  "feedSample": "Nova: Reveal time. Let's see who actually played better. | Nova: Missed me. Try aiming at the ships. | Nova: That's a hit \u2014 keep up, commander. | Nova: Splash on my waters. The sea thanks you. | Nova: Direct hit. You're running out of ocean. | Nova: Hit on me? Rude. Now I'm motivated. | Nova: Just warming up. | Nova: Missed me. Try aiming at the ships. | Nova: A splash. I'm lulling you into false confidence. | Nova: Splash on my waters. The sea thanks you. | Nova: Direct hit. You're running out of ocean. | Nova: Is that your best shot?",
+  "browserConsoleErrors": []
+}

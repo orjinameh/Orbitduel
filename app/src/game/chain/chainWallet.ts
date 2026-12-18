@@ -57,6 +57,9 @@ export interface ChainWallet {
 	client: GameClient
 	submit<T>(tx: AssembledTransaction<T>): Promise<SubmitResult>
 	getBalance(asset: AssetSymbol): Promise<bigint>
+	// Browser-keypair wallets expose their testnet secret to sign x402 entry
+	// payments locally; passkey smart-account wallets do not (not an Ed25519 G key).
+	getX402Secret?: () => string
 	ensureUsdcTrustline?: () => Promise<SubmitResult>
 	disconnect?: () => Promise<void>
 	session?: SessionInfo
@@ -413,6 +416,7 @@ export async function createBrowserWallet(): Promise<ChainWallet> {
 		address,
 		label: "Browser session keypair (NOT a passkey)",
 		client,
+		getX402Secret: () => secret,
 		async submit(tx) {
 			try {
 				const sent = await tx.signAndSend()

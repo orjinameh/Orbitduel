@@ -4,14 +4,19 @@ Mobile-first Battleship where every shot is **provably fair: commitments verifie
 
 **Honesty first:** this build uses commitments + openings + end-of-game reveal, **not** zero-knowledge proofs. See [`REAL_VS_MOCKED.md`](./REAL_VS_MOCKED.md) for exactly what is real, partial, mocked or cut, with testnet tx hashes.
 
+**Live link:** _TBD — add your Vercel deployment URL here after following [Deploying to Vercel](#deploying-to-vercel). Judge Mode is one tap from the home screen._
+
 ## What works right now
 
 - **Playable game in the browser** (`pnpm demo`, `http://localhost:5173/`):
   - **Play on Stellar testnet** — create a staked match in **canonical testnet USDC** (default) or native XLM, or join by match id. Fleet setup commits the SHA-256 Merkle root on-chain; every fire, respond (opened cell + salt + Merkle path), reveal, timeout claim and cancel is a real Soroban testnet transaction. The proof moment says **"verifying on-chain"** / **"verified on Stellar"** and links the real tx on stellar.expert; the tx log lists every action.
   - **Testnet USDC faucet** — one click in the wallet card calls the app's `/api/faucet` route, which sends 5 testnet USDC from a server-side testnet faucet account (secret in `TESTNET_FAUCET_SECRET`, never in the browser/repo). Browser keypair fallback accounts add a USDC trustline automatically first; passkey smart-account contract addresses can hold USDC SAC directly.
   - **Passkey smart account + expiring session key** — OpenZeppelin Smart Account Kit wallet with one WebAuthn registration and one passkey approval for the session rule, then **zero passkey prompts per shot** (the ephemeral Ed25519 session key in `sessionStorage` signs match actions through the app's `/api/relayer` proxy). A clearly-labelled **browser keypair fallback** is also available and is marked "NOT A PASSKEY".
+  - **Real AI agent opponent — Commander Nova** — a server-side stateless agent (`server/agent.mjs`) with its own Stellar testnet keypair (`AGENT_SECRET`, never in the browser/repo). Nova creates or joins a match, escrows the same stake, commits its own SHA-256 Merkle board root, answers shots with real Merkle openings, fires with probability-map logic, reveals at game end and receives winnings in her own wallet. Choose a persona (`cautious` / `aggressive` / `bluffer`) with live trash-talk; the UI shows her real testnet USDC/XLM wallet pill and on-chain win/loss record read from contract storage. Match #35: 1 USDC, 29 moves, `Finished`, Nova won, both reveals verified, 64 game txs.
+  - **x402-paywalled agent entry** — entering a paid match vs Commander Nova (`POST /api/agent/start`) is wrapped in x402 v2 `exact` payment on Stellar testnet (canonical testnet USDC, default 0.001 USDC) via the OpenZeppelin hosted testnet facilitator (`server/x402.mjs`). An unpaid request returns HTTP 402 with `PAYMENT-REQUIRED`; the browser signs with `@x402/fetch@2.34.0` + `@x402/stellar@2.34.0` and retries; the server verifies/settles and returns `PAYMENT-RESPONSE` with the real settlement tx hash. Match #40 proved the full flow end to end (settlement tx `ca99dd1490300fec8203cb83b1a053b3fb5f34406959060793ba4cf3c6351dc6`, then match `Finished`, both reveals, Nova won). **Payer caveat:** the x402 payer is a browser keypair fallback wallet (clearly labelled, funded from the app faucet) because passkey smart accounts cannot yet sign x402 `exact` payments.
+  - **On-chain Judge Mode (Stellar testnet)** — one tap on **Judge mode · one tap (testnet vs Nova)** starts a full real match with no wallet or passkey device in the browser. A managed demo account whose testnet-only secret lives only in server env (`JUDGE_SECRET`) joins Nova's match, escrows the same USDC stake, commits its board, fires with probability-map logic, responds with real Merkle openings, reveals and receives the pot if it wins. The browser drives `/api/judge/step` (one small step per request, so it works on Vercel serverless) and streams every real tx hash with a stellar.expert link. Matches #38 (server-driven, 0.1 USDC, managed account won 7–6) and #39 (browser one-tap, 1 USDC, Nova won 7–6) are `Finished` with both reveals verified. Judge Mode waives the x402 entry fee; normal player agent entry stays x402-paywalled.
   - **Play Nova / Practice** — free local match vs Commander Nova with drag-and-drop fleet setup, isometric ocean board, sonar HUD, sound/haptics, and real **SHA-256 Merkle commitments verified in your browser** on every shot and at end-of-game reveal.
-  - **Judge mode** — one tap, auto-deployed fleet, no wallet, no passkey (local only for now).
+  - **Local judge mode** — free local practice match with auto-deployed fleet, no wallet, no passkey, no chain (labelled local).
   - Local practice says **"verifying commitment"** and **"verified locally"**; it never claims on-chain verification for local matches.
   - Ship, explosion, splash and water art load through one config, [`assets/manifest.json`](./assets/manifest.json); default is built-in vector/CSS art.
 - **Soroban `game` contract** (`contracts/game/`): escrow, `create_match`, `join_match`, `commit_board`, `fire`, `respond`, `reveal`, `claim_timeout`, `cancel_unjoined`, payouts. 16 unit tests cover the happy path and cheating paths (bad salt/bit/path, wrong actor, out-of-turn, duplicate fire, illegal fleet reveal, bad commitment reveal, missing reveal/fire/respond timeouts, cancel refund).
@@ -24,7 +29,7 @@ Mobile-first Battleship where every shot is **provably fair: commitments verifie
 - **Docs** in [`docs/`](./docs): [`CRYPTO.md`](./docs/CRYPTO.md), [`GAME.md`](./docs/GAME.md), [`CONTRACTS.md`](./docs/CONTRACTS.md), [`UI.md`](./docs/UI.md), [`TRACKS.md`](./docs/TRACKS.md), [`AGENT.md`](./docs/AGENT.md).
 - **Spikes** under [`spikes/`](./spikes): archived non-ZK Noir/UltraHonk verifier experiment, x402 testnet payment spike, plus passkey/session-key and RISC Zero experiments (status recorded in `REAL_VS_MOCKED.md`).
 
-**Not wired yet:** the server-side AI agent opponent with its own wallet, x402 entry to agent matches, and on-chain Judge Mode. The local practice bot has no wallet and no stake. These are labelled honestly in `REAL_VS_MOCKED.md`.
+**Not built / cut for this submission:** multi-asset stakes (EURC/PYUSD/USDT0), oracle fiat display, replay/spectator page, alternate wallets, and RISC Zero ZK verification (see `REAL_VS_MOCKED.md`). The local practice bot has no wallet and no stake; it is separate from the real testnet Commander Nova service. Passkey smart-account x402 payment is not supported yet (x402 entry uses the browser keypair fallback). The live Vercel deployment is performed manually by the user; this repo is Vercel-ready (see [Deploying to Vercel](#deploying-to-vercel)).
 
 ## How to run
 
@@ -41,14 +46,18 @@ Testnet play uses two bundled server routes (same code path in Vite dev/preview 
 
 - `/api/relayer` forwards `{ func, auth }` / `{ xdr }` to OpenZeppelin Channels testnet without exposing an API key to the browser. Optional server env: `OZ_API_KEY` (if absent, a testnet key is minted via `/gen`), `CHANNELS_BASE_URL`, `ALLOWED_ORIGINS` (comma-separated extra origins; same-origin and local dev origins are allowed automatically).
 - `/api/faucet` sends 5 canonical testnet USDC per request (30s cooldown per address) from the server-side faucet account. It requires `TESTNET_FAUCET_SECRET` (testnet-only secret key of an account holding USDC) and optionally `TESTNET_FAUCET_USDC_AMOUNT` / `TESTNET_FAUCET_MAX_USDC`. Without it, the endpoint returns a clear 503 and you can fund addresses manually.
+- `/api/agent/*` (`server/agent.mjs`, Vercel `api/agent/{status,start,act}.ts`) runs Commander Nova. Requires `AGENT_SECRET` (testnet-only secret key of the agent's own wallet with a USDC trustline and XLM for fees); optional `AGENT_NAME`, `AGENT_PERSONA` (`cautious|aggressive|bluffer`), `AGENT_BOARD_SECRET`. Without `AGENT_SECRET`, agent routes return a clear 503 and the UI says so.
+- `POST /api/agent/start` is x402-paywalled (`server/x402.mjs`). It uses `OZ_API_KEY` (free testnet key from `https://channels.openzeppelin.com/testnet/gen`; if unset the server mints a temporary key via `/testnet/gen`), `CHANNELS_BASE_URL` (default `https://channels.openzeppelin.com/testnet`), optional `X402_AGENT_ENTRY_AMOUNT` (atomic USDC, 7 decimals, default `10000` = 0.001 USDC), `X402_AGENT_PAY_TO` (default: the agent wallet), `X402_FACILITATOR_URL` (default derived OpenZeppelin testnet facilitator). The paying browser wallet must hold canonical testnet USDC (use the app faucet).
+- `/api/judge/*` (`server/judge.mjs`, Vercel `api/judge/{status,start,step}.ts`) runs on-chain Judge Mode. Requires `JUDGE_SECRET` (testnet-only secret key of the managed demo account, funded with XLM + canonical testnet USDC and a USDC trustline) and `AGENT_SECRET`; optional `JUDGE_NAME`, `JUDGE_BOARD_SECRET`. Keys stay server-side and never reach the browser. Without these, the Judge Mode screen shows which env vars are missing and offers the free local judge match.
 
-Copy [`.env.example`](./.env.example) to `.env` and fill server-side values for local `pnpm demo`; `.env` is gitignored. Never put secrets in `PUBLIC_*` variables or commit them.
+Copy [`.env.example`](./.env.example) to `.env` at the repo root and fill server-side values for local `pnpm demo`; `.env` is gitignored. Never put secrets in `PUBLIC_*` variables or commit them.
 
 ### Funding testnet accounts
 
 - **XLM**: passkey wallet creation auto-funds via friendbot; browser keypair fallback calls friendbot on creation. You can also use `https://friendbot.stellar.org/?addr=<G...>`.
 - **USDC for browser keypair (`G...`)**: the app adds the canonical USDC trustline (`USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) automatically when you tap **Fund testnet USDC (faucet)**, then requests 5 USDC from `/api/faucet`.
 - **USDC for passkey smart account (`C...`)**: no trustline is needed; `/api/faucet` transfers canonical testnet USDC SAC directly to the contract address (verified on testnet, e.g. tx `c741305cf4e145117af9d545e765bd0b32f8eb85def936f7cf9ae840d1bdbcd0`).
+- **Agent wallet (`AGENT_SECRET`) and Judge Mode managed demo account (`JUDGE_SECRET`)**: each is a normal testnet `G...` account that needs XLM for fees, the canonical USDC trustline, and testnet USDC. Use `https://friendbot.stellar.org/?addr=<G...>`, add the trustline, then send USDC from your funded faucet account (CLI example below) or the Circle testnet faucet. The agent needs enough USDC to cover the match stake it escrows; the judge account needs enough for the Judge Mode stake (default 1 USDC).
 - **Funding the faucet account itself**: use the Circle testnet USDC faucet (`https://faucet.circle.com/`, select Stellar testnet and USDC) or swap testnet XLM→USDC on the Stellar DEX. CLI example (replace `<FAUCET_SECRET>` via an env var, never commit it):
 
 ```bash
@@ -62,6 +71,10 @@ stellar tx new path-payment-strict-send --source-account "$TESTNET_FAUCET_SECRET
   --destination <FAUCET_PUBLIC_KEY> \
   --dest-asset USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 \
   --dest-min 10000000
+# Send 25 USDC from the faucet account to the agent or judge account (atomic 7 decimals):
+stellar tx new payment --source-account "$TESTNET_FAUCET_SECRET" --network testnet \
+  --destination <AGENT_OR_JUDGE_PUBLIC_KEY> \
+  --asset USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 --amount 250000000
 ```
 
 Set `TESTNET_FAUCET_SECRET` to that account's secret key in `.env` locally or in Vercel env. It is testnet-only demo money; the faucet never signs game moves or controls player funds.
@@ -83,6 +96,51 @@ Playwright smoke tests:
 ```bash
 cd e2e && npx playwright test tests/smoke.spec.ts
 ```
+
+## Deploying to Vercel
+
+The repo is ready to import into Vercel **from the repository root** (do not set a Root Directory of `app/`; the serverless functions live in root `api/` and share root `server/` modules). `vercel.json` sets the build settings below, so the dashboard defaults are overridden:
+
+| Setting | Value |
+|---|---|
+| Framework | Vite |
+| Install command | `pnpm install` |
+| Build command | `pnpm --filter @stellar-scaffold/ui-react build` |
+| Output directory | `app/dist` |
+| Node.js version | 22.x or newer (developed on Node 24.22.2, pnpm 12.16.1) |
+| Functions | `api/**/*.ts` (Node runtime, `maxDuration: 60`) — `api/relayer.ts`, `api/faucet.ts`, `api/agent/{status,start,act}.ts`, `api/judge/{status,start,step}.ts` |
+
+SPA routes (`/`, `/debug`) are rewritten to `/index.html`; `/api/*` routes are handled by the Node functions. All env vars are **server-only**: none are prefixed `PUBLIC_`, none are inlined into the client bundle, and the browser talks only to same-origin `/api/*` routes. The managed Judge Mode key and agent key are used only inside those functions and never sent to the browser.
+
+Set these environment variables in **Vercel → Project → Settings → Environment Variables** (same names as [`.env.example`](./.env.example); never commit values):
+
+| Env var | Required? | Server-only | Description |
+|---|---|---|---|
+| `OZ_API_KEY` | Recommended | Yes | Free testnet key from `https://channels.openzeppelin.com/testnet/gen`; used by `/api/relayer` and the x402 facilitator client. If unset, the server mints a temporary testnet key via `/testnet/gen`. |
+| `CHANNELS_BASE_URL` | Optional | Yes | OpenZeppelin Channels base URL; defaults to `https://channels.openzeppelin.com/testnet`. |
+| `ALLOWED_ORIGINS` | Optional | Yes | Comma-separated extra browser origins allowed to call `/api/*`; same-origin Vercel requests and local dev origins are allowed automatically. |
+| `TESTNET_FAUCET_SECRET` | Required for faucet | Yes | Testnet-only secret key (`S...`) of a testnet account holding canonical USDC; funds `/api/faucet` transfers (5 USDC default). |
+| `TESTNET_FAUCET_USDC_AMOUNT` | Optional | Yes | USDC sent per faucet request (default `5`). |
+| `TESTNET_FAUCET_MAX_USDC` | Optional | Yes | Per-request faucet cap in USDC (default `10`). |
+| `AGENT_SECRET` | Required for agent + Judge Mode | Yes | Testnet-only secret key (`S...`) of Commander Nova's own wallet (XLM for fees, USDC trustline + USDC stake). |
+| `AGENT_NAME` | Optional | Yes | Display name for the agent (default `Commander Nova`). |
+| `AGENT_PERSONA` | Optional | Yes | Default persona: `cautious`, `aggressive` or `bluffer`. |
+| `AGENT_BOARD_SECRET` | Optional (recommended) | Yes | Extra server secret mixed into deterministic board/salt derivation for the agent; if unset, `AGENT_SECRET` is used. |
+| `X402_AGENT_ENTRY_AMOUNT` | Optional | Yes | Agent entry fee in atomic canonical testnet USDC (7 decimals); default `10000` = 0.001 USDC. |
+| `X402_AGENT_PAY_TO` | Optional | Yes | Payee address for the x402 entry fee; defaults to the agent wallet (`AGENT_SECRET`). |
+| `X402_FACILITATOR_URL` | Optional | Yes | x402 facilitator URL override; defaults to the OpenZeppelin testnet facilitator derived from `CHANNELS_BASE_URL`. |
+| `JUDGE_SECRET` | Required for on-chain Judge Mode | Yes | Testnet-only secret key (`S...`) of the managed demo account (XLM + USDC trustline + USDC stake). Never sent to the browser. |
+| `JUDGE_NAME` | Optional | Yes | Display label for the managed demo account (default `Judge Demo Account`). |
+| `JUDGE_BOARD_SECRET` | Optional (recommended) | Yes | Extra server secret mixed into deterministic Judge Mode board/salt derivation; if unset, `JUDGE_SECRET` is used. |
+
+There are **no `PUBLIC_*` environment variables** in this build. Do not put secret keys in any variable starting with `PUBLIC_` — Vite would expose it to the browser.
+
+Operational notes for the hosted demo:
+
+- The agent and Judge Mode wallets are single testnet accounts. Requests are serialized in-process (`withAgentLock` / `withJudgeLock`), which is enough for a demo but on multi-instance serverless deployments two simultaneous matches on the same account could race on sequence numbers. If that happens, retry the step (the UI has a retry button) or run a single instance.
+- `POST /api/judge/step` performs one small batch of transactions and returns; the browser loops it, which keeps each request inside the function timeout (60s configured in `vercel.json`).
+- On-chain Judge Mode waives the x402 entry fee (the managed demo account calls `/api/judge/start` directly, server-side). Normal player entry via `/api/agent/start` is x402-paywalled and requires the paying browser wallet to hold testnet USDC.
+- The coding agent did not deploy to Vercel; add the deployed URL to the **Live link** placeholder at the top of this README.
 
 ## Testnet evidence
 
@@ -107,6 +165,19 @@ cd e2e && npx playwright test tests/smoke.spec.ts
 | Match #22 reveal A / B | `41af9146c67fe320337e93a3b842fde32d5d23c35fc69e37e7cb0e4e7d738063` / `dd1a719273ccdfa3e9727639e345f4e41f0d79b4cfb53a65903df754f1886aad` |
 | Browser timeout win match #27 | `claim_timeout` tx `60dda8a39f105dc26a80ed5e5d10a455e6db0f05008a1910b11be25034eb18db` |
 | Browser cancel-unjoined match #26 | `cancel_unjoined` tx `9819a1092ffc5930640550b99b27fc0b2846209e0968256c9c9a4bc824ee2971` |
+| Agent match #35 (Commander Nova vs browser keypair, 1 USDC) | `Finished`, Nova won, both reveals verified, 29 moves, 64 game txs (+ funding) |
+| Agent match #35 create / join | `52fdacae099f4ffa91e6c764131127655ecc781d37a94e3ea13aaf3be7d96bfc` / `98f85374d59f287f8b5185af418d1f94acff56e2ffe6d4772612fdd76416fd5f` |
+| Agent match #35 commit agent / player | `f396380bb4588a3aa00f7851dbf4a05ca4a088c438a5d9e43b5a86d2cfb0d4eb` / `0d351881411c4d631bc375e9fa6746a823424e2c5418f7a40d2ad36be0b76e3b` |
+| Agent match #35 sample fire agent / respond agent | `1aa0d5b129b45a8848aad790acb42926f796d5db077f93a1fb9029d6b5015c64` / `6995d82269ed1d697cb22f61f33b8e79394cd4d24ccbd3aa8c57d2965e58a020` |
+| Agent match #35 reveal agent / player | `b2936ed02d758bdf7facbd806b36b268817a24b71875877c954fcb90be84f303` / `e0c92c6bfb7a8dd2306489925bede865a99bd46738a337ff22a39bc5a3225111` |
+| x402 match #40 settlement (0.001 USDC entry fee) | `ca99dd1490300fec8203cb83b1a053b3fb5f34406959060793ba4cf3c6351dc6` |
+| x402 match #40 create / join / commit player | `fbf9107006f8e1ca38c994346e095590d1da1225b09f4ba0c440b868d7e966aa` / `6400b0a7836b7c0c88e70a92a5aaa989a80d4fe03a3204d030a98bc12f325ed9` / `b4cc5da085cbcc8d6ae16dafdaf3b61fa4a61a4835a636231cca34e6e27f9bcc` |
+| x402 match #40 result | `Finished`, Nova won, both reveals verified, 47 moves, 104 txs incl. faucet/trustline/x402; all hashes in `deployments/testnet-x402-agent-match-40.json` |
+| Judge match #38 (managed demo account, 0.1 USDC) | `Finished`, managed demo account won 7–6, both reveals verified, 26 moves, 58 txs |
+| Judge match #38 create / join / commit judge | `447b26e87b7e9fd4cba31d7b541a6b2c85985f1295cbe8ceda4dfb5381b7856f` / `984cbc1d6f900c7ce0d4f7e2b6b1b329f6cc6112be1c0d2554cd67293fa071d9` / `5634cd765f07ea73b2abfb54e5312b3d93f3f45c752eccbd372cee4347e1b87f` |
+| Judge match #39 (browser one-tap, 1 USDC) | `Finished`, Nova won 7–6, both reveals verified, 29 moves, 64 txs |
+| Judge match #39 create / join / commit judge | `953d193bcf6c44216499e0c344f3e975792c3ceaa54b68cc64fd3d05b7b006e2` / `193ba324aa1d8802fa8818c9ea93254c69bc37addaa0c3a1da66458182e19611` / `5ee37815a125d9b2376e08177a8d486fa72931d0d23d8e7c9544d2851f8ca0a5` |
+| Managed demo account / agent wallet | `GBI5NNENZQ4LO2KJ7XU6IVE4ABD3GUB3UJZUDU3NCRORPEKUPMUSBX5T` / `GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T` |
 
 Links: `https://stellar.expert/explorer/testnet/contract/CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2` and `https://stellar.expert/explorer/testnet/tx/<hash>`.
 
@@ -128,8 +199,14 @@ app/                 Mobile-first PWA (Vite + React + TypeScript); game in app/s
 app/src/game/chain/  Browser chain layer (Smart Account Kit wallet, game contract client, tx helpers)
 server/relayer.mjs   Origin-allowlisted OpenZeppelin Channels relayer proxy (testnet)
 server/faucet.mjs    Testnet-only USDC faucet (server-side secret, no client keys)
-api/relayer.ts       Vercel Node entry for the same relayer handler
-api/faucet.ts        Vercel Node entry for the same faucet handler
+server/agent.mjs     Commander Nova: real testnet agent player (wallet, board, Merkle openings, probability-map firing, personas, record)
+server/x402.mjs      x402 v2 exact-payment paywall for agent entry (OpenZeppelin testnet facilitator)
+server/judge.mjs     On-chain Judge Mode orchestration for the managed demo account (server-signed)
+server/gameClient.mjs Generated Soroban game contract client (Node signer)
+api/relayer.ts       Vercel Node entry for the relayer handler
+api/faucet.ts        Vercel Node entry for the faucet handler
+api/agent/           Vercel Node entries: status, start (x402-paywalled), act
+api/judge/           Vercel Node entries: status, start, step
 .env.example         All server env var names (no real values)
 assets/manifest.json Single art config (ship/explosion/splash/water overrides; null = vector art)
 shared/board.json    Shared board/fleet constants
@@ -143,11 +220,11 @@ REAL_VS_MOCKED.md    Honest real/partial/mocked/cut matrix
 
 ## Spikes
 
-- **x402 on Stellar testnet** — REAL standalone spike via OpenZeppelin's testnet facilitator with canonical testnet USDC (0.001 USDC payment settled on-chain, tx `e769c9d237411577d4e992e25d4a41cc9f312c572874d3eba311d7ff1696f386`). See [`spikes/x402/REPORT.md`](./spikes/x402/REPORT.md). Not wired into the app.
+- **x402 on Stellar testnet** — REAL and **now wired into the app** as the paywall on `POST /api/agent/start` (`server/x402.mjs`, browser `app/src/game/chain/x402.ts`). Standalone spike evidence: 0.001 USDC settled on-chain, tx `e769c9d237411577d4e992e25d4a41cc9f312c572874d3eba311d7ff1696f386`; live app match #40 entry settlement tx `ca99dd1490300fec8203cb83b1a053b3fb5f34406959060793ba4cf3c6351dc6`, followed by a full `Finished` match. See [`spikes/x402/REPORT.md`](./spikes/x402/REPORT.md). Payer must be a browser keypair wallet today (passkey smart accounts cannot sign x402 exact payments yet).
 - **Noir/UltraHonk verifier (archived)** — REAL on testnet but **non-ZK** (`UltraKeccakFlavor`, no witness hiding), therefore **not used for hidden boards**. Evidence in `REAL_VS_MOCKED.md` and `spikes/noir-ultrahonk/`.
 - **Passkey smart account + session key** — REAL and now wired into the app (`smart-account-kit@0.11.1` + OpenZeppelin Channels relayer proxy). Browser match #22 ran two passkey smart accounts end-to-end on testnet: 1 WebAuthn registration + 1 session-rule approval per wallet, zero passkey prompts for all shots/responses/reveals. The session rule uses an expiring `Default` context (needed because escrow calls include token SAC sub-invocations), so its scope is limited by the ~720-ledger expiry and `sessionStorage` lifetime rather than a per-contract allowlist; documented in `REAL_VS_MOCKED.md`. Original spike: [`spikes/passkey/REPORT.md`](./spikes/passkey/REPORT.md).
 - **RISC Zero Groth16** — PARTIAL standalone spike: deployed the unaudited `stellar-risc0-verifier` stack on testnet and verified the upstream **RISC Zero 3.0.0** fixture directly and through the router, with tampered inputs rejected. **Blocked for any ZK claim:** the repo is pinned to superseded 3.0.0 parameters affected by RISC Zero 3.1.0/3.2.0 soundness fixes; no fresh proof or Orbit Duel circuit was built. See [`spikes/risc0/REPORT.md`](./spikes/risc0/REPORT.md).
 
 ## Credits / built with
 
-Stellar Scaffold 0.0.34, Stellar CLI 30.0.1, Soroban SDK 30.0.0, React 19, Vite 8, Web Crypto SHA-256, Playwright, OpenZeppelin `smart-account-kit@0.11.1`, `@openzeppelin/relayer-plugin-channels@0.21.1`, `@stellar/stellar-sdk@17.4.0`. The archived verifier spike used Noir + Barretenberg and Nethermind `rs-soroban-ultrahonk`; x402 spike used `@x402/stellar` + OpenZeppelin testnet facilitator.
+Stellar Scaffold 0.0.34, Stellar CLI 30.0.1, Soroban SDK 30.0.0, React 19, Vite 8, Web Crypto SHA-256, Playwright, OpenZeppelin `smart-account-kit@0.11.1`, `@openzeppelin/relayer-plugin-channels@0.21.1`, `@stellar/stellar-sdk@17.4.0`, `@x402/core@2.34.0`, `@x402/fetch@2.34.0`, `@x402/stellar@2.34.0`, OpenZeppelin testnet x402 facilitator. The archived verifier spike used Noir + Barretenberg and Nethermind `rs-soroban-ultrahonk`.

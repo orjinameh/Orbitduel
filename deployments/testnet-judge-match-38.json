@@ -1,0 +1,431 @@
+{
+  "step": "5-judge-mode",
+  "network": "testnet",
+  "matchId": "38",
+  "description": "On-chain Judge Mode full match driven by the managed demo account (server-signed) against Commander Nova. Same /api/judge/* flow used by the one-tap UI; this run used 0.1 USDC stake to validate the server loop.",
+  "gameContract": "CC4JQHXBYRSIBHY5U2TA5ZO7FFPHHP46EKERZ3LRRRL6JMVPA7H5LMQ2",
+  "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "assetSymbol": "USDC",
+  "managedDemoAccount": "GBI5NNENZQ4LO2KJ7XU6IVE4ABD3GUB3UJZUDU3NCRORPEKUPMUSBX5T",
+  "agentWallet": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+  "stake": "1000000",
+  "stakeDisplay": "0.1",
+  "persona": "aggressive",
+  "x402Waived": true,
+  "startedAt": "2026-12-18T07:14:14.160Z",
+  "finishedAt": "2026-12-18T07:19:23.033Z",
+  "finalState": {
+    "matchId": "38",
+    "phase": "Finished",
+    "winner": "GBI5NNENZQ4LO2KJ7XU6IVE4ABD3GUB3UJZUDU3NCRORPEKUPMUSBX5T",
+    "judgeWon": true,
+    "turn": "GBI5NNENZQ4LO2KJ7XU6IVE4ABD3GUB3UJZUDU3NCRORPEKUPMUSBX5T",
+    "hasPending": false,
+    "pendingAttacker": null,
+    "opponent": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+    "playerA": "GDR7O4CDNFDYMI4WXL4M5MIDIJKZ2TIFQITEFGFE54K4IHFI6YXVQV3T",
+    "playerB": "GBI5NNENZQ4LO2KJ7XU6IVE4ABD3GUB3UJZUDU3NCRORPEKUPMUSBX5T",
+    "revealedA": true,
+    "revealedB": true,
+    "judgeRevealed": true,
+    "opponentRevealed": true,
+    "judgeHits": 7,
+    "opponentHits": 6,
+    "moveCount": 26,
+    "stake": "1000000",
+    "stakeDisplay": "0.1",
+    "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  },
+  "balancesAfter": {
+    "managedDemoAccount": {
+      "USDC": "25.1000025",
+      "note": "before match 25.0000025; escrowed 0.1 and won the 0.2 pot"
+    },
+    "agent": {
+      "USDC": "4.902",
+      "XLM": "9995.6696227",
+      "USDC_raw": "49020000",
+      "XLM_raw": "99956696227"
+    }
+  },
+  "txCount": 58,
+  "transactions": [
+    {
+      "type": "create",
+      "actor": "agent",
+      "hash": "447b26e87b7e9fd4cba31d7b541a6b2c85985f1295cbe8ceda4dfb5381b7856f",
+      "label": "Commander Nova created match #38 & escrowed 0.1 USDC",
+      "taunt": "Hope your fleet is insured, commander."
+    },
+    {
+      "type": "join",
+      "actor": "judge",
+      "hash": "984cbc1d6f900c7ce0d4f7e2b6b1b329f6cc6112be1c0d2554cd67293fa071d9",
+      "label": "Judge Demo Account joined match #38 & escrowed 0.1 USDC"
+    },
+    {
+      "type": "commit",
+      "actor": "judge",
+      "hash": "5634cd765f07ea73b2abfb54e5312b3d93f3f45c752eccbd372cee4347e1b87f",
+      "label": "Judge Demo Account committed board root (match #38)"
+    },
+    {
+      "type": "commit",
+      "actor": "agent",
+      "hash": "3adcd21f62227d75cd4bac05a3fee89746091d70096fded11460cf852c9a7251",
+      "label": "Nova committed board root (match #38)",
+      "taunt": "I don't miss twice. Usually."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "bd8aba2dbb06747e1366ac6ae5791491d32d190e553cf72fc3d66ae2272a3176",
+      "label": "Nova fired at C3",
+      "taunt": "Hope your fleet is insured, commander."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "94d1b61f86cb6ad8ef7c030781367e9af5951095e18e3d3c8661a9b9dade4610",
+      "label": "Judge Demo Account opened C3 (miss)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "5fbfa0fe34d3b6bb2b9f9ac5494c9149614dca71a1ec11bd9e1881a4af415c20",
+      "label": "Judge Demo Account fired at C3"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "240660de18f141105ac770a29f45454811353482464a257d7e01a1cb9718a1cd",
+      "label": "Nova opened C3 (miss)",
+      "taunt": "Missed me. Try aiming at the ships."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "913f2058bd19c1e13a514808eb6d55c543127ee5abd711b5b7d76620e98bd8aa",
+      "label": "Nova fired at D4",
+      "taunt": "A splash. I'm lulling you into false confidence."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "7623be53acef35aee6da63fddf8b0b1783f78fd7a15c8393e7fb25341bac0777",
+      "label": "Judge Demo Account opened D4 (hit)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "2ddf9affd0f259c8c3c0844366b846fa85f9c3bf8712d634a2f725ac765eafe2",
+      "label": "Judge Demo Account fired at D4"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "26bacaf407247d8c20ab77bd300909af9a7d1813a4f3606d6b6414cc14fc719c",
+      "label": "Nova opened D4 (hit)",
+      "taunt": "Hit on me? Rude. Now I'm motivated."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "462d5d6b2792df23331e1dde0f9f81106e6afe53ae0eb744da25eba958bb9366",
+      "label": "Nova fired at E4",
+      "taunt": "Boom. Another one down."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "10949bab575a023effc9a7b476f89588c5bd26bf1ea6efc12b9c5ad0124c7a03",
+      "label": "Judge Demo Account opened E4 (hit)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "221c3204f477c6bb6de41b338a4b20184aafefa1df104148631e3e36c8140990",
+      "label": "Judge Demo Account fired at E4"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "889e2c0a2546af0ef9bd579e68c1bdd5a26fb7b11d43c5c2ababf20a4fcd5310",
+      "label": "Nova opened E4 (miss)",
+      "taunt": "Splash on my waters. The sea thanks you."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "6a92e754a3feb22f2101ece605878875496b47e7d5738c9b7f2aee6158b3dce4",
+      "label": "Nova fired at C4",
+      "taunt": "Direct hit. You're running out of ocean."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "8b86d010a675d1abcdf01fa31d94d89d02926eb6d143a4c7c020a43960c7bcb5",
+      "label": "Judge Demo Account opened C4 (miss)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "d46101a055958db15b13cfe3fce21b48982431fa0ca5f36417c43ed5a2cea202",
+      "label": "Judge Demo Account fired at D5"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "ff2ba51f2a28000135613c50dbb3475d0d2f3ff30c31854aabec722cbebae323",
+      "label": "Nova opened D5 (miss)",
+      "taunt": "Missed me. Try aiming at the ships."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "78fd5e0bc7ca8f521ee4a1bb32fa52a849d95ab37e64c5424193fe4a2695f2e0",
+      "label": "Nova fired at F4",
+      "taunt": "A splash. I'm lulling you into false confidence."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "b47b84ed52c918599f190d5498426a7da31f0f05133f67489385d38c4672b017",
+      "label": "Judge Demo Account opened F4 (miss)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "466ddf17c51925ea8c6981ec75c74644678d8c7a240d60d7c09e213e04c35d8c",
+      "label": "Judge Demo Account fired at D3"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "c251ecfd11bcb59e255469e2e8473d169b9e1826e4af3fa2f944f28958ed1ba8",
+      "label": "Nova opened D3 (miss)",
+      "taunt": "Is that your best shot?"
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "5ee067d1efcec388e76d1fffca5214f4f29642f7cc5b1ef2b7601120a26bc9ce",
+      "label": "Nova fired at D5",
+      "taunt": "Just warming up."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "37c98927c8e3736fd344abf60920b44ec9f8ac0f9537e80eee415b45013378cc",
+      "label": "Judge Demo Account opened D5 (miss)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "cacb47ec0e15b737d8e2da6c99fc4f880e6415f6723725ee22c727bae58be61d",
+      "label": "Judge Demo Account fired at C4"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "65697fabf0c6964cdb442fb4b590b23f8b3c2d23b8628951bdf627802bebf17d",
+      "label": "Nova opened C4 (hit)",
+      "taunt": "You got one. I'm still going to win."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "78df624e98f9781e16085ac00cd2ed2c29bd8c763234d9988834a0a659931b38",
+      "label": "Nova fired at D3",
+      "taunt": "Water. Next shot is personal."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "692287b9af672162c96a2715869d3ece829de308a611e24cc3db78c586a33b67",
+      "label": "Judge Demo Account opened D3 (miss)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "15aab81de5c8d2342ac10ba878dcffaff8483fd1c72cc5bd65ce09743cba5f99",
+      "label": "Judge Demo Account fired at B4"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "a5d17ed8fc1b1233be98177f90231fd1c7ed0f648ff1cd185f08955adb3370ca",
+      "label": "Nova opened B4 (hit)",
+      "taunt": "Lucky shot. Won't happen twice."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "e5393d3d6ff398b7d9d755ddbcef31a68990c20e79299ac7938de22ed4578721",
+      "label": "Nova fired at B2",
+      "taunt": "A splash. I'm lulling you into false confidence."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "78605333905b2113ad8d15269d0dd2885803cfbe04170536713b6e775d7b53bb",
+      "label": "Judge Demo Account opened B2 (hit)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "b55aa1de7cb8c33935755e9d0e849e49342b2973e7caa836ededa8226e87ac26",
+      "label": "Judge Demo Account fired at B5"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "7f61ea21790453320d9476666889a55532dc3a03d25f82e53e68ab2af359f0b9",
+      "label": "Nova opened B5 (hit)",
+      "taunt": "Hit on me? Rude. Now I'm motivated."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "f58cfbf86e3ed13a48ab487cf9e018855fffd8024c8fc32ddc2f5876cc1aa29b",
+      "label": "Nova fired at C2",
+      "taunt": "Boom. Another one down."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "4a948e6eab313d1244223bb8bc9e44c2081450d608c6416fda6c15408ee88706",
+      "label": "Judge Demo Account opened C2 (hit)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "64ed7a52d8d6ed6ad574336d0130a60ff543227cb67965d7fee24bfdd901e497",
+      "label": "Judge Demo Account fired at B6"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "d5266421599d32b59a1c7b90a15e00a81440e468c0ddd50600c09d4bcdccc5d8",
+      "label": "Nova opened B6 (hit)",
+      "taunt": "You got one. I'm still going to win."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "6b973043e592fee2360e5d5e9cce9fe1f5b95f4e26637d38f69ae223535f0a6f",
+      "label": "Nova fired at D2",
+      "taunt": "Direct hit. You're running out of ocean."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "30f54cfc4df840f088cc5083b79e139705997aaeade0f6699371431abfbc0edb",
+      "label": "Judge Demo Account opened D2 (hit)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "f121d399be026bb2e66337a4daebfd29a1ab98005694c5d795abfb00621aa2c7",
+      "label": "Judge Demo Account fired at C6"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "69707bd12577791860d4a4cf6e9570e99d89889d4583e2aa50230699f1b060a0",
+      "label": "Nova opened C6 (miss)",
+      "taunt": "Missed me. Try aiming at the ships."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "beb66b95f7e5e6f9ee73da2bf2ae7a645da3651d6d195f8ca1d9405ea07a5ed8",
+      "label": "Nova fired at E2",
+      "taunt": "That's a hit \u2014 keep up, commander."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "dd88bff511c3689db7b353a629bc3d56f3c400ddc3600acb50fb62ed374375ba",
+      "label": "Judge Demo Account opened E2 (hit)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "91a4bbd113125bbb423d9d4b6112463afddd6482431842639492d7ea06f65a9f",
+      "label": "Judge Demo Account fired at B2"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "f066d8f673a8aa82a60ab0aeae40795eb10ea70e7d56998d9642804c7db62268",
+      "label": "Nova opened B2 (miss)",
+      "taunt": "Is that your best shot?"
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "513de5386a813966bc2d63338bfc2706e46d25966720e14ac3e72da50aff84e9",
+      "label": "Nova fired at A2",
+      "taunt": "Boom. Another one down."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "e93114849ec2c429f256b5a2aac443eae4049b573bd647c66b653f5e2541055a",
+      "label": "Judge Demo Account opened A2 (miss)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "ac27a725fd3d16ef85e9af8e6525a1438263219ace15da36c79124aaa8a8544a",
+      "label": "Judge Demo Account fired at E2"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "1c47bddba569d78f540079a8a7571d0006b9c7dabca7a311a4e35638dd42ee70",
+      "label": "Nova opened E2 (hit)",
+      "taunt": "You got one. I'm still going to win."
+    },
+    {
+      "type": "fire",
+      "actor": "agent",
+      "hash": "8398ad18ed8e90f17d8ab25e14de2b2d044b47ff9ed87d127abcd801492d1758",
+      "label": "Nova fired at F2",
+      "taunt": "Water. Next shot is personal."
+    },
+    {
+      "type": "respond",
+      "actor": "judge",
+      "hash": "8dda4687f9fd973f9af360006a0a95666bee80dab1c29d374b69602dac6aeb2d",
+      "label": "Judge Demo Account opened F2 (miss)"
+    },
+    {
+      "type": "fire",
+      "actor": "judge",
+      "hash": "0ff797b575affba24035f2a9546102e5b060bfae13a206b32720104334de572c",
+      "label": "Judge Demo Account fired at F2"
+    },
+    {
+      "type": "respond",
+      "actor": "agent",
+      "hash": "86d83d1742e76e0cbd6957d348f9a24b259ff86d0797770328c58d1d7336353d",
+      "label": "Nova opened F2 (hit)",
+      "taunt": "Lucky shot. Won't happen twice."
+    },
+    {
+      "type": "reveal",
+      "actor": "judge",
+      "hash": "286a94d603a7766ee8b9e8898eac8a259c3385c47de485ed53e22239eecd1989",
+      "label": "Judge Demo Account revealed fleet & salts"
+    },
+    {
+      "type": "reveal",
+      "actor": "agent",
+      "hash": "9028995ab9c60d8f717f10a1bf19cf3a417d4166dd3a0a39435987d9a0229adc",
+      "label": "Nova revealed fleet & salts",
+      "taunt": "Reveal time. Let's see who actually played better."
+    }
+  ]
+}

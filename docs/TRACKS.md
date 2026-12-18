@@ -12,11 +12,11 @@ Mixtape references are from the hackathon description; check the Resources tab f
 - [x] Cheating-path tests: bad opening panics, illegal fleet forfeits, missing reveal/timeout forfeits, wrong turn/duplicate fire rejected. Accept: unit tests + testnet evidence.
 - [x] Passkey smart-account login (Smart Account Kit) AND delegated session keys together, from the first playable chain build. Accept: new user plays a full staked match with one passkey tap and zero per-shot prompts. Fallback: browser session keypair, clearly labelled.
 - [x] USDC stake and payout. Accept: payout tx hash in the README.
-- [ ] Deployed live link, `pnpm demo`, Judge Mode, README, `REAL_VS_MOCKED.md`.
+- [ ] Live deployed Vercel link (user deploys manually) — `pnpm demo`, on-chain testnet Judge Mode, README, `REAL_VS_MOCKED.md` are done; Vercel config + env docs ready.
 
 ## Tier 2 — differentiators
-- [ ] AI agent as a character, not a bot: name, persona, live trash-talk feed, public win rate and entry price (e.g. "Commander Nova, 0.50 USDC per match, 68% win rate"), and a live Agent Wallet Balance pill that visibly moves when she collects entry/winnings on Soroban. See `app/prototype/orbit-duel-ui.html` for the target feel.
-- [ ] x402 / MPP paywalled agent entry (standalone x402 testnet spike done in `spikes/x402/`; not wired into app/agent).
+- [x] AI agent as a character, not a bot: Commander Nova with server-side testnet wallet, personas (cautious/aggressive/bluffer), live trash-talk feed (template lines, no LLM dependency), public on-chain win/loss record, entry price shown in UI, and live Agent Wallet Balance pill that moves on testnet when she escrows/collects entry/winnings. Matches #35/#38/#39/#40.
+- [x] x402 paywalled agent entry wired into app (`POST /api/agent/start`, 0.001 USDC default, OpenZeppelin testnet facilitator; match #40). Caveat: payer is the browser keypair fallback wallet; passkey smart-account x402 payments not supported yet. MPP not implemented.
 - [ ] Multi-asset stakes (EURC, PYUSD, USDT0 etc.) via config.
 - [ ] Oracle display of stakes in local currency (Reflector / Pyth / RedStone; pick one that works on testnet).
 - [ ] Replay/verify page; spectator link; agent leaderboard.
