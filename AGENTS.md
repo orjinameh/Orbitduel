@@ -42,3 +42,4 @@ README.md         what / who / How to run (one command)
 
 ## Visual and interaction reference
 `app/prototype/orbit-duel-ui.html` is a playable single-file prototype (local bot, simulated proofs) that defines the target look and feel: green phosphor sonar-terminal identity, radar-sweep proof moment, "proven fair" badge, agent character with wallet pill, haptics and sound. Port its design language into the real app; do not replace it with a generic component-library look. Keep the "simulated" labelling honest until each piece is real.
+Load ship, explosion, splash and water art through one asset config (assets/manifest.json), so images can be swapped in without touching game code. Default to the built-in vector art.

@@ -1,0 +1,26 @@
+version: 2
+
+# Scaffold CLI Configuration
+project:
+  contracts-dir: contracts
+  clients-dir: app-lib/clients
+  package-manager: pnpm@12.16.1
+
+networks:
+  local:
+    accounts: [me]
+
+  testnet:
+    accounts: [testnet-user]
+
+contracts:
+  proof_gate:
+    networks:
+      local:
+        type: workspace
+        source: proof_gate # crate package name
+        args:
+          vk_bytes: "@circuits/shot_response/target/vk"
+      testnet:
+        type: contract
+        source: CDEE57RHTDMYD6GJBXJ7YIMOYABC43MVVFZWXCY5VUGLSPDHWI3NV22B

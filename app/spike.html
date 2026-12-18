@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Orbit Duel - proving spike</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #061410; color: #d6f2e4; font: 14px/1.5 "IBM Plex Mono", ui-monospace, monospace; }
+      main { max-width: 460px; margin: 0 auto; padding: 16px; }
+      h1 { font-size: 22px; color: #5cffb1; margin: 0 0 8px; }
+      p { color: #9cc9b8; margin: 0 0 14px; }
+      button { width: 100%; padding: 14px; border: 1px solid #5cffb1; background: #5cffb1; color: #04140e; border-radius: 8px; font: 700 15px/1 "Chakra Petch", system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+      pre { margin-top: 14px; padding: 12px; border: 1px solid #1f5a46; border-radius: 8px; background: rgba(3, 20, 17, 0.8); white-space: pre-wrap; word-break: break-word; min-height: 120px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>PROVING SPIKE</h1>
+      <p>Shot-response circuit, proved in a Web Worker with noir_js + bb.js (UltraHonk / Keccak, non-ZK). SPIKE ONLY - not the game UI.</p>
+      <button id="run" type="button">Run proving benchmark</button>
+      <pre id="out">idle</pre>
+    </main>
+    <script type="module" src="/src/spike/main.ts"></script>
+  </body>
+</html>
